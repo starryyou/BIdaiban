@@ -1,0 +1,2672 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>广告看板 · 顶部待办提醒 · 原型 V13</title>
+<style>
+/* ============================================================
+   全部样式复用现网 IMC 口径，与列表区共用 .card / .btn / 字号
+   nav #3975c6 | 主蓝 #409eff | 表头 #e7ecf3 | 正文 #303133
+   ============================================================ */
+  body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;font-size:13px;color:#303133;background:#f0f2f5;margin:0;}
+
+  /* 顶部导航 */
+  .nav{background:#3975c6;color:#fff;padding:0 20px;display:flex;align-items:center;height:44px;font-size:14px;}
+  .nav .brand{font-weight:500;padding:0 18px 0 0;margin-right:16px;border-right:1px solid rgba(255,255,255,.22);}
+  .nav .mods{display:flex;gap:2px;}
+  .nav .mod{padding:5px 13px;font-size:13px;border-radius:4px;cursor:pointer;color:rgba(255,255,255,.86);}
+  .nav .mod:hover{background:rgba(255,255,255,.12);}
+  .nav .mod.active{background:rgba(255,255,255,.2);color:#fff;font-weight:500;}
+  .nav .user{margin-left:auto;font-size:12px;opacity:.85;}
+
+  .wrap{max-width:1460px;margin:14px auto 50px;padding:0 16px;}
+
+  /* 面包屑 */
+  .crumb{color:#909399;font-size:12px;margin-bottom:10px;}
+  .crumb b{color:#606266;font-weight:400;}
+
+  /* 页签 */
+  .tabs{display:flex;gap:2px;border-bottom:1px solid #d2d8e5;margin-bottom:12px;}
+  .tab{padding:9px 18px;font-size:13.5px;color:#606266;cursor:pointer;border:1px solid transparent;border-bottom:none;border-radius:4px 4px 0 0;position:relative;top:1px;}
+  .tab:hover{color:#409eff;}
+  .tab.active{background:#fff;color:#409eff;font-weight:500;border-color:#d2d8e5;}
+
+  /* 通用卡片 —— 查询条件区、提醒区、列表区共用，与现网一致 */
+  .card{background:#fff;border:1px solid #e4e7ed;border-radius:8px;}
+
+  /* 查询条件条 */
+  .filters{padding:13px 16px 6px;margin-bottom:12px;}
+  .f-row{display:flex;flex-wrap:wrap;gap:9px 22px;align-items:center;}
+  .f-item{display:flex;align-items:center;gap:7px;margin-bottom:7px;}
+  .f-item .lb{color:#606266;font-size:12.5px;white-space:nowrap;}
+  .f-ctl{border:1px solid #d2d8e5;border-radius:4px;padding:4px 10px;font-size:12.5px;color:#606266;background:#fff;min-width:118px;display:flex;align-items:center;justify-content:space-between;gap:14px;}
+  .f-ctl:hover{border-color:#c0c4cc;}
+  .f-ctl .cv{color:#303133;}
+  .f-ctl .ar{color:#c0c4cc;font-size:9px;}
+  .f-ctl.wide{min-width:186px;}
+  .f-btns{margin-left:auto;display:flex;gap:8px;padding-bottom:7px;}
+
+  /* 按钮 */
+  .btn{display:inline-block;padding:5px 14px;font-size:12.5px;border-radius:4px;cursor:pointer;border:1px solid #d2d8e5;background:#fff;color:#606266;}
+  .btn:hover{border-color:#409eff;color:#409eff;}
+  .btn.primary{background:#409eff;border-color:#409eff;color:#fff;}
+  .btn.primary:hover{background:#66b1ff;border-color:#66b1ff;color:#fff;}
+  .btn.mini{padding:3px 10px;font-size:12px;}
+
+  /* ============================================================
+     ★ 新增：顶部提醒三卡（本次需求主体）
+     与列表区同为 .card，视觉语言完全一致，只靠留白与色条区分层级
+     ============================================================ */
+  .board{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px;}
+
+  .rb{background:#fff;border:1px solid #eaeef5;border-radius:8px;display:flex;flex-direction:column;overflow:hidden;}
+  /* 顶部 3px 色条 —— 三区唯一区分标识，其余完全沿用现网 */
+  .rb::before{display:none;}
+
+
+
+
+  .rb-head{display:flex;align-items:center;padding:12px 14px 11px;border-bottom:1px solid #ebeef5;}
+  .rb-head .tt{font-size:14.5px;font-weight:600;color:#303133;}
+  .rb.todo .rb-head .tt{color:#185fa5;}
+  .rb.risk .rb-head .tt{color:#c45656;}
+  .rb-head .cnt{font-size:12px;color:#909399;margin-left:7px;}
+  .rb-head .cnt b{color:#f56c6c;font-weight:600;font-size:13px;}
+  .rb-head .cnt .cnt-done{color:#909399;font-size:12px;}
+  .rb-head .cnt .cnt-done b{color:#909399;}
+  .rb-head .why{margin-left:auto;font-size:11px;color:#a0a4ab;background:#f4f6f9;border-radius:10px;padding:2px 9px;white-space:nowrap;}
+
+  /* 事项列表：固定高度装 5 条，超出滚轮下拉 */
+  .rb-body{height:300px;overflow-y:auto;overflow-x:hidden;padding:0;}
+  .rb-body::-webkit-scrollbar{width:6px;}
+  .rb-body::-webkit-scrollbar-thumb{background:#d2d8e5;border-radius:3px;}
+  .rb-body::-webkit-scrollbar-track{background:#fafbfd;}
+  .rb-more{text-align:center;font-size:11px;color:#909399;padding:7px 0 9px;border-top:1px dashed #ebeef5;background:#fafbfd;}
+
+  /* ------------------------------------------------------------------
+     每日刷新说明条（V1.2 新增）
+     三区清单每天 02:00 全量重建，不继承手动标记：数据仍命中则静默重现为「待处理」，
+     数据已恢复则自动出清。手动标记只清当天屏，不代表问题已消除。
+     ------------------------------------------------------------------ */
+  .rb-note{display:flex;align-items:center;gap:9px;background:#f7f9fc;border:1px solid #e4e7ed;border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:12px;color:#606266;line-height:1.6;}
+  .rb-note .ic{width:17px;height:17px;line-height:17px;text-align:center;border-radius:50%;background:#409eff;color:#fff;font-size:10px;flex-shrink:0;font-weight:600;}
+  .rb-note .tx{flex:1;min-width:0;}
+  .rb-note .tx b{color:#185fa5;}
+  .rb-note .btn-sim{flex-shrink:0;font-size:11.5px;color:#409eff;border:1px solid #b3d8ff;background:#fff;border-radius:4px;padding:3px 11px;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s;}
+  .rb-note .btn-sim:hover{background:#409eff;border-color:#409eff;color:#fff;}
+
+  /* ------------------------------------------------------------------
+     单条事项 —— 视觉分层（本次优化重点）
+     问题：原版一级/二级信息字号只差 1px、颜色都偏灰，一眼看全是字。
+     做法：把一条事项从"两行文字"改造成"一个块"，用三档视觉权重拉开差距：
+       第 1 档（主视觉）对象名 obj + 金额 amt  → 大字号/加粗/深色/彩色，扫一眼就抓住
+       第 2 档（定位）  标签 tg + 等级 grade    → 小标签，只做归类，不抢戏
+       第 3 档（背景）  说明 dx                → 更小更浅，缩到色块里，只作补充
+     左色条随 hover 出现，让整条"立"起来，而不是一行行的字。
+     ------------------------------------------------------------------ */
+  .it{position:relative;padding:11px 12px 12px 10px;border-bottom:1px solid #f6f7fa;cursor:pointer;display:flex;gap:8px;align-items:flex-start;transition:background .15s;}
+  .it-main{flex:1;min-width:0;}
+  .it::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:transparent;transition:background .15s;}
+  .it:hover{background:#f7f9fc;}
+  .it:hover::before{background:#409eff;}
+  .it.zone-week:hover::before{background:#e6a23c;}
+  .it.zone-risk:hover::before{background:#f56c6c;}
+
+  /* 第 1 行：对象名（主）+ 金额（主）——两端对齐，中间留白，视线只需左右移动 */
+  .it-l1{display:flex;align-items:baseline;gap:6px;margin-bottom:5px;}
+  .it-l1 .obj{font-size:14px;line-height:1.35;color:#1f2329;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .it-l1 .amt{margin-left:auto;font-size:15px;font-weight:700;color:#f56c6c;white-space:nowrap;letter-spacing:-.2px;padding-left:8px;}
+  .it-l1 .amt.gain{color:#2f8f5b;}
+
+  /* 第 2 行：标签 + 等级（次）+ 去处理（入口） */
+  .it-l2{display:flex;align-items:center;gap:6px;}
+  .it-l2 .dx{font-size:11.5px;line-height:1.5;color:#909399;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;}
+
+  /* 标签：只做归类，克制。小尺寸 + 浅底 + 中灰字 */
+  .tg{font-size:10.5px;line-height:1.6;padding:0 6px;border-radius:3px;white-space:nowrap;flex-shrink:0;font-weight:500;}
+  .tg.g-bad{background:#fcebeb;color:#c45656;}
+  .tg.g-warn{background:#fdf6ec;color:#b88230;}
+  .tg.g-mid{background:#ecf5ff;color:#409eff;}
+  .tg.g-ok{background:#e9f7ef;color:#2f8f5b;}
+  .tg.g-dim{background:#f4f4f5;color:#909399;}
+  /* 等级：只保留字母 + 描边，做成"评分章"的小而醒目感 */
+  .tg.grade{background:#fff;border:1px solid #dcdfe6;color:#606266;font-weight:700;padding:0 5px;letter-spacing:.3px;}
+  .tg.grade.g-s{border-color:#8fd8d0;color:#0e8c7f;}
+  .tg.grade.g-a{border-color:#b6d48a;color:#3b6d11;}
+  .tg.grade.g-b{border-color:#b3d8ff;color:#409eff;}
+  .tg.grade.g-c{border-color:#f0cf9a;color:#b88230;}
+  .tg.grade.g-d{border-color:#f0b6b6;color:#c45656;}
+
+  /* 统一「去处理」：只负责跳过去选中数据，不代替用户执行任何变更
+     是"入口"不是"命令"——所以做成带箭头的文字链，不用实心按钮，避免被误读成系统替用户决策 */
+  .it-act{font-size:11.5px;color:#409eff;background:#ecf5ff;border-radius:3px;padding:2px 8px;white-space:nowrap;flex-shrink:0;transition:background .15s,color .15s;}
+  .it:hover .it-act{background:#409eff;color:#fff;}
+  /* P1 预览卡：无稳定业务主键，不提供去处理 */
+  .it-block{font-size:11px;color:#b0b4bb;white-space:nowrap;flex-shrink:0;}
+
+  /* ------------------------------------------------------------------
+     V1.3 状态标签 vs 标记按钮：两者必须一眼可分
+     同一个词「已处理」在不同阶段承担两种语义，混用会被误读：
+       · 未处理时 —— 行尾那个「已处理」是**按钮**（点了才达成），不能长得像状态
+       · 处理后 —— 才显示真正的状态标签「已处理」
+     区分手段：按钮用**描边**（可点的最强视觉信号）+ 灰字（未达成）；
+               状态标签用**实底**（已成事实），不描边、不可点。
+     V1.2：手动标记"仅当日有效"，次日清单全量重建后回到「待处理」
+           （若次日数据已恢复、不再命中，则该事项自动出清、不再出现）。
+     ------------------------------------------------------------------ */
+  .it.done{background:#fbfcfd;cursor:default;}
+  .it.done:hover{background:#fbfcfd;}
+  .it.done::before{background:#c8cdd6;}
+  .it.done:hover::before{background:#c8cdd6;}
+  .it.done .it-l1 .obj{color:#a8abb2;font-weight:500;text-decoration:line-through;}
+  .it.done .it-l1 .amt{color:#c0c4cc;}
+  .it.done .tg{background:#f4f4f5;color:#b0b4bb;}
+  .it.done .it-l2 .dx{color:#c0c4cc;text-decoration:line-through;}
+  /* 已达状态标签：实底 + 无描边 + 不可点。代表"这件事真的处理完了" */
+  .it-done-tag{font-size:10.5px;color:#fff;background:#67c23a;border-radius:3px;padding:1px 7px;white-space:nowrap;flex-shrink:0;font-weight:500;}
+  .it-undo{font-size:11px;color:#a0a4ab;white-space:nowrap;flex-shrink:0;}
+  .it:hover .it-undo{color:#409eff;}
+  /* 「已处理」标记按钮（未处理态常显）：描边 + 灰字 + 轻微底色
+     —— 描边是"可点"的最强视觉信号，灰字表示"尚未达成"，二者同时把双重语义说清：
+        它是一个**按钮**，不是一条"已经处理完了"的状态。
+     刻意用虚线描边：未达成的边界不该是完成的边界。
+     hover 时描边转绿、字转绿、文字取消虚线，明确"点它即达成"。
+     不与「去处理」抢视觉：字号更小、无实底、默认无实色。
+     V1.2：标记仅当日有效；次日数据未改善时，该事项静默重现为「待处理」。 */
+  .it-mark{font-size:11px;color:#909399;background:#fff;border:1px dashed #c8cdd6;
+           border-radius:3px;padding:1px 8px;white-space:nowrap;flex-shrink:0;cursor:pointer;
+           transition:border-color .15s,color .15s,background .15s;}
+  .it-mark:hover{color:#2f8f5b;border-color:#67c23a;border-style:solid;background:#f0f9eb;}
+
+  /* 未达成时的状态标签：灰底无描边，与「已处理」实底绿形成明确对照 */
+  .it-st-tag{font-size:10.5px;color:#909399;background:#f4f4f5;border-radius:3px;padding:1px 7px;white-space:nowrap;flex-shrink:0;font-weight:500;}
+
+  /* P1 预览卡：灰虚线，不计入件数（整条降一个色阶，与可处理事项明确区分） */
+  .it.p1{background:#fafbfd;border-bottom:1px dashed #e4e7ed;cursor:default;}
+  .it.p1:hover{background:#fafbfd;}
+  .it.p1:hover::before{background:transparent;}
+  .it.p1 .tg{background:#f4f4f5;color:#909399;border-color:#e4e7ed;}
+  .it.p1 .it-l1 .obj{color:#8b9099;font-weight:500;}
+  .it.p1 .it-l2 .dx{color:#b0b4bb;}
+  .p1-note{font-size:10.5px;color:#b0b4bb;padding:0 14px 8px;background:#fafbfd;}
+
+  /* 空态 */
+  .rb-empty{padding:60px 14px;text-align:center;color:#c0c4cc;font-size:12.5px;}
+
+  /* ============================================================
+     V1.4：提醒卡勾选（跨卡跨页签多选）
+     ============================================================ */
+  .it-ck{flex-shrink:0;width:14px;height:14px;border:1px solid #c8cdd6;border-radius:2px;background:#fff;margin-top:3px;cursor:pointer;position:relative;}
+  .it-ck:hover{border-color:#409eff;}
+  .it-ck.on{background:#409eff;border-color:#409eff;}
+  .it-ck.on::after{content:"";position:absolute;left:4px;top:0;width:4px;height:8px;border:solid #fff;border-width:0 1.5px 1.5px 0;transform:rotate(42deg);}
+  /* 已处理 / P1 不可勾选：置灰且不响应 */
+  .it-ck.off{background:#f4f4f5;border-color:#e4e7ed;cursor:default;}
+  .it.sel{background:#ecf5ff;}
+  .it.sel::before{background:#409eff;}
+  /* P1 预览卡整体不响应点击 */
+  .it.p1{cursor:default;}
+
+  .pickbar{display:none;align-items:center;gap:10px;padding:9px 15px;background:#fff;border:1px solid #b3d8ff;border-radius:8px;margin-bottom:12px;font-size:12.5px;color:#185fa5;}
+  .pickbar.show{display:flex;}
+  .pickbar .n{color:#2f8f5b;font-weight:600;}
+  .pickbar .ba{color:#409eff;border:1px solid #b3d8ff;background:#fff;border-radius:4px;padding:3px 11px;font-size:12px;cursor:pointer;white-space:nowrap;}
+  .pickbar .ba.go{background:#409eff;border-color:#409eff;color:#fff;font-weight:500;}
+  .pickbar .cl{color:#a0a4ab;font-size:12px;cursor:pointer;white-space:nowrap;}
+  .pickbar .cl:hover{color:#f56c6c;}
+
+  /* ============================================================
+     V1.4：落地页定位条（筛选器之外的独立上下文）
+     铁律：定位值永不写入筛选器
+     ============================================================ */
+  .locbar{display:none;align-items:center;gap:10px;padding:9px 14px;margin-bottom:12px;background:#ecf5ff;border:1px solid #b3d8ff;border-radius:8px;font-size:12.5px;color:#185fa5;flex-wrap:wrap;}
+  .locbar.show{display:flex;}
+  .locbar .dot{width:7px;height:7px;border-radius:50%;background:#409eff;flex-shrink:0;}
+  .locbar .tx{flex:1;min-width:0;line-height:1.7;}
+  .locbar .tx b{color:#0c447c;}
+  .locbar .tx .objs{color:#2f8f5b;}
+  .locbar .chips{display:flex;gap:5px;flex-shrink:0;}
+  .locbar .chips span{font-size:11.5px;color:#185fa5;border:1px solid #b3d8ff;background:#fff;border-radius:3px;padding:1px 8px;cursor:pointer;white-space:nowrap;}
+  .locbar .chips span:hover{border-color:#409eff;}
+  .locbar .chips span.on{background:#409eff;border-color:#409eff;color:#fff;}
+  .locbar .x{color:#409eff;cursor:pointer;font-size:12px;white-space:nowrap;flex-shrink:0;text-decoration:underline;}
+  .locbar .x.mk{color:#2f8f5b;font-weight:500;text-decoration:none;}
+  .locbar .x.cl{color:#a0a4ab;text-decoration:none;}
+  /* 「清除筛选并定位」：兜底恢复全量结果集后再定位 */
+  .locbar .x.fx{color:#b88230;border:1px solid #f5dab1;background:#fff;border-radius:3px;padding:2px 9px;text-decoration:none;font-weight:500;}
+  /* 定位失效（目标不在结果集）*/
+  .locbar.warn{background:#fdf6ec;border-color:#f5dab1;color:#b88230;}
+  .locbar.warn .dot{background:#e6a23c;}
+  .locbar.warn .x{color:#c45656;}
+
+  /* 落地页页签（广告管理 5 个可写页签）*/
+  .ltabs{display:flex;gap:2px;border-bottom:1px solid #d2d8e5;margin-bottom:12px;}
+  .ltab{padding:9px 18px;font-size:13.5px;color:#606266;cursor:pointer;border:1px solid transparent;border-bottom:none;border-radius:4px 4px 0 0;position:relative;top:1px;}
+  .ltab.active{background:#fff;color:#409eff;font-weight:500;border-color:#d2d8e5;}
+
+  /* 落地页批量操作条：定位勾选后出现，证明「可批量操作」可用 */
+  .selbar{display:none;align-items:center;gap:10px;padding:9px 16px;background:#ecf5ff;border:1px solid #b3d8ff;border-bottom:none;border-radius:8px 8px 0 0;font-size:12.5px;color:#185fa5;margin-bottom:-1px;}
+  .selbar.show{display:flex;}
+  .selbar .sp{width:12px;height:12px;border:1px solid #409eff;background:#409eff;border-radius:2px;position:relative;flex-shrink:0;}
+  .selbar .sp::after{content:"";position:absolute;left:3px;top:0;width:4px;height:7px;border:solid #fff;border-width:0 1.5px 1.5px 0;transform:rotate(42deg);}
+  .selbar .ba{color:#409eff;border:1px solid #b3d8ff;background:#fff;border-radius:4px;padding:2px 10px;font-size:12px;cursor:pointer;white-space:nowrap;}
+
+  .list{padding:0;}
+  .lh{display:flex;align-items:center;padding:11px 16px;border-bottom:1px solid #ebeef5;}
+  .lh .t{font-size:14px;font-weight:600;color:#303133;}
+  .lh .n{font-size:12px;color:#909399;margin-left:8px;}
+  .lh .r{margin-left:auto;display:flex;gap:8px;}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  th{background:#e7ecf3;color:#303133;font-weight:500;padding:9px 11px;border-bottom:1px solid #d2d8e5;text-align:left;white-space:nowrap;}
+  td{padding:9px 11px;border-bottom:1px solid #f2f4f8;color:#606266;white-space:nowrap;}
+  tbody tr:hover{background:#f7f9fc;}
+  td.ck{width:34px;}
+  td.pk{color:#303133;font-weight:500;}
+  .row-hit{background:#fff8e3 !important;}
+  .row-hit td{border-bottom:1px solid #f7e3a3;}
+  @keyframes flash{0%,100%{background:#fff8e3;}50%{background:#ffe9a8;}}
+  .row-hit{animation:flash 1s ease-in-out 3;}
+  td .lock{color:#c0c4cc;}
+
+  .foot{color:#909399;font-size:12px;text-align:center;padding:16px 0;}
+
+  /* ============================================================
+     仪表盘页签原有模块（三列布局，完全保留，本次不改）
+     ============================================================ */
+  .dash{display:none;}
+  .dash.show{display:block;}
+  .dgrid{display:grid;grid-template-columns:1.15fr 1fr 1.35fr;gap:12px;}
+  .dgrid .col{display:flex;flex-direction:column;gap:12px;min-width:0;}
+  .dt{padding:11px 16px 9px;border-bottom:1px solid #ebeef5;font-size:13.5px;font-weight:600;color:#303133;display:flex;align-items:center;}
+  .dt .r{margin-left:auto;font-weight:400;font-size:11.5px;color:#909399;}
+  .dbody{padding:12px 16px 14px;}
+
+  /* 销售总览 9 个指标 */
+  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:9px 12px;margin-bottom:12px;}
+  .kpi .lb{font-size:11.5px;color:#909399;margin-bottom:3px;}
+  .kpi .v{font-size:15px;font-weight:600;color:#303133;}
+  .kpi .v.gain{color:#f56c6c;}
+  .kpi .v.loss{color:#2f8f5b;}
+  .dseg{display:flex;gap:2px;margin-bottom:8px;}
+  .dseg span{padding:2px 10px;font-size:11.5px;color:#606266;border:1px solid #d2d8e5;background:#fff;cursor:pointer;}
+  .dseg span:first-child{border-radius:4px 0 0 4px;}
+  .dseg span:last-child{border-radius:0 4px 4px 0;}
+  .dseg span.on{background:#409eff;border-color:#409eff;color:#fff;}
+
+  /* 迷你折线图（纯 CSS，不引外部库） */
+  .spark{width:100%;height:112px;display:block;}
+
+  /* 预算条 */
+  .bud{margin-bottom:11px;}
+  .bud .r1{display:flex;align-items:baseline;font-size:12px;color:#606266;margin-bottom:6px;}
+  .bud .r1 .v{margin-left:6px;font-size:14px;font-weight:600;color:#303133;}
+  .bud .r1 .d{margin-left:auto;font-size:11.5px;color:#909399;}
+  .bud .bar{height:8px;background:#f0f2f5;border-radius:4px;overflow:hidden;display:flex;}
+  .bud .bar i{display:block;height:100%;}
+  .bud .lg{display:flex;justify-content:space-between;font-size:11px;color:#a8abb2;margin-top:4px;}
+
+  /* 排行榜 */
+  .rank{padding:7px 16px 9px;border-bottom:1px solid #f2f4f8;}
+  .rank:last-child{border-bottom:none;}
+  .rank .h{display:flex;font-size:12px;color:#606266;margin-bottom:5px;}
+  .rank .h .n{margin-left:auto;color:#909399;font-size:11.5px;}
+  .rank .it2{display:flex;font-size:12px;color:#303133;}
+  .rank .it2 .v{margin-left:auto;font-weight:600;}
+
+  /* 右侧表格区 */
+  .rtabs{display:flex;border-bottom:1px solid #d2d8e5;padding:0 8px;}
+  .rtabs span{padding:9px 14px;font-size:12.5px;color:#606266;cursor:pointer;border:1px solid transparent;border-bottom:none;border-radius:4px 4px 0 0;position:relative;top:1px;}
+  .rtabs span.on{background:#fff;border-color:#d2d8e5;color:#409eff;font-weight:500;}
+
+  /* ===== V1.4 落地页顶栏：跨模块后明确告知「你已到提效管理」并给出回路 ===== */
+  #landPane{display:none;}
+  .land-top{display:flex;align-items:center;gap:10px;padding:9px 16px;margin-bottom:8px;
+    background:#fff;border:1px solid #d2d8e5;border-left:3px solid #185fa5;border-radius:4px;}
+  .lt-t{font-size:13px;font-weight:600;color:#303133;}
+  .lt-note{font-size:11px;color:#909399;}
+  .lt-back{margin-left:auto;font-size:12px;color:#185fa5;cursor:pointer;}
+  .lt-back:hover{text-decoration:underline;}
+  .rfoot{display:flex;align-items:center;padding:10px 16px;font-size:12px;color:#909399;}
+  .rfoot .r{margin-left:auto;display:flex;gap:6px;align-items:center;}
+
+/* ---------- 悬浮详情（V1.5）：单例浮层，挂 body 下用 fixed ----------
+   不能放在 .it 内：.rb-body 是 overflow-y:auto 的滚动容器，行内浮层必被裁掉。 */
+.it-tip{position:fixed;z-index:99;display:none;width:308px;box-sizing:border-box;
+  background:#fff;border:1px solid #d2d8e5;border-radius:6px;
+  box-shadow:0 6px 18px rgba(0,0,0,.13);padding:10px 12px 9px;pointer-events:none;}
+.it-tip.show{display:block;}
+.it-tip .tip-hd{display:flex;align-items:center;gap:5px;padding-bottom:7px;margin-bottom:7px;border-bottom:1px dashed #ebeef5;}
+.it-tip .tip-obj{font-size:12.5px;font-weight:600;color:#1f2329;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:auto;}
+.it-tip .tip-row{margin-bottom:7px;}
+.it-tip .tip-k{font-size:10.5px;line-height:1.6;color:#909399;letter-spacing:.3px;}
+.it-tip .tip-v{font-size:11.5px;line-height:1.7;color:#303133;margin-top:2px;}
+.it-tip .tip-adv{background:#f7f9fc;border-left:2px solid #409eff;border-radius:0 4px 4px 0;padding:6px 9px;margin-bottom:0;}
+.it-tip.zone-week .tip-adv{border-left-color:#e6a23c;}
+.it-tip.zone-risk .tip-adv{border-left-color:#f56c6c;}
+.it-tip .tip-scope{font-size:10.5px;line-height:1.6;color:#b88230;background:#fdf6ec;border-radius:3px;padding:4px 7px;margin-top:7px;}
+.it-tip .tip-ft{font-size:10.5px;line-height:1.6;color:#a0a4ab;margin-top:7px;padding-top:6px;border-top:1px dashed #ebeef5;}
+.tg.src{height:16px;line-height:16px;padding:0 5px;border-radius:2px;font-size:10.5px;}
+.tg.src-ai{background:#f0f2f5;color:#909399;}
+.tg.src-team{background:#ecf5ff;color:#409eff;}
+.it-l1 .objcat{font-size:10px;color:#b4b8c0;margin-left:6px;font-weight:400;white-space:nowrap;flex-shrink:0;max-width:34%;overflow:hidden;text-overflow:ellipsis;}
+.it-tip .tip-meta{font-size:10.5px;color:#909399;line-height:1.6;margin:-2px 0 7px;}
+.it-tip .tip-mt{width:100%;border-collapse:collapse;margin-top:1px;}
+.it-tip .tip-mt td{font-size:11px;padding:2.5px 0;border-bottom:1px dashed #f2f4f8;}
+.it-tip .tip-mt .k{color:#606266;}
+.it-tip .tip-mt .v{color:#1f2329;text-align:right;font-weight:600;padding-left:8px;}
+.it-tip .tip-mt .v.empty{color:#c0c4cc;font-weight:400;}
+.it-tip .tip-mt .t{color:#a0a4ab;text-align:right;padding-left:10px;white-space:nowrap;}
+.read-hd{display:flex;align-items:center;gap:6px;padding:6px 8px 5px;margin:2px 0 2px;
+  font-size:11px;color:#909399;border-top:1px dashed #e4e7ed;}
+.read-hd b{color:#606266;font-weight:600;}
+.read-hd .rd-ar{margin-left:auto;color:#409eff;}
+.rb-body.readonly .it.done{display:none;}
+.it-since{font-size:10.5px;color:#b88230;background:#fdf6ec;border-radius:2px;padding:0 5px;line-height:16px;}
+.rb-head .dot{width:6px;height:6px;border-radius:50%;background:#409eff;margin-right:8px;flex-shrink:0;}
+.rb.week .rb-head .dot{background:#e6a23c;}
+.rb.risk .rb-head .dot{background:#f56c6c;}
+.cnt-main{font-size:11.5px;padding:1px 8px;border-radius:10px;background:#fef0f0;color:#f56c6c;font-weight:600;margin-left:8px;}
+.rb.week .cnt-main{background:#ecf5ff;color:#409eff;}
+.cnt-sub{font-size:11.5px;color:#a0a4ab;margin-left:8px;}
+.rb-note .cover{display:flex;gap:6px;margin-left:auto;flex-shrink:0;}
+.rb-note .cover .cv{font-size:11px;color:#909399;background:#f4f6f9;border-radius:3px;padding:2px 7px;white-space:nowrap;}
+.f-ctl.dis{color:#c0c4cc;background:#fafbfd;cursor:not-allowed;}
+.f-panel{position:fixed;z-index:1200;min-width:152px;max-height:270px;overflow:auto;background:#fff;border:1px solid #d2d8e5;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.12);padding:4px 0;}
+.fp-i{padding:7px 14px;font-size:12.5px;color:#303133;cursor:pointer;}
+.fp-i:hover{background:#f5f8fd;}
+.fp-i.on{color:#409eff;background:#ecf5ff;}
+.fp-h{display:flex;gap:14px;padding:6px 14px;border-bottom:1px solid #f2f4f8;font-size:11.5px;color:#409eff;cursor:pointer;}
+.fp-f{padding:6px 14px;border-top:1px solid #f2f4f8;text-align:right;}
+.fp-btn{color:#409eff;font-size:12px;cursor:pointer;}
+.it{padding-left:14px;}
+.it.done{background:#fcfcfd;}
+.it.done .it-l1 .obj{color:#909399;font-weight:500;}
+.it.done .it-l1 .amt{color:#c0c4cc;}
+.it-l1 .kv{margin-left:auto;font-size:11px;color:#909399;white-space:nowrap;flex-shrink:0;padding-left:10px;display:flex;align-items:center;gap:6px;}
+.it-l1 .kv .kvn{color:#909399;}
+.it-l1 .kv b{font-weight:600;color:#303133;margin-left:3px;}
+.it-l1 .kv b.kv-empty{display:inline-block;min-width:14px;}
+.it-l1 .kv .kv-sep{color:#dcdfe6;}
+.it-done .kv, .it-done .kv b{color:#c0c4cc;}
+
+  /* ================================================================
+     V14 · 三区由「两行文字」改为「单行表格」
+     行结构从右往左固定：[对象名 flex][标签][关键数字 76px][操作 112px]
+     目的：让相邻行的数字落在同一条竖线上，眼睛顺着竖线扫异常值
+     ================================================================ */
+  .rb-body{height:184px;max-height:184px;}
+
+  .it{padding:0;align-items:center;}
+  .it-main{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 10px;}
+
+  .it-main .obj{font-size:12.5px;font-weight:500;line-height:1.4;flex:1;min-width:0;
+                overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#1f2329;}
+  .it-main .objcat{display:none;}
+
+  .it-main .tg{flex:0 0 54px;width:54px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:10px;line-height:1.7;padding:0 3px;}
+  .it-main .tg.grade{font-size:10px;padding:0 4px;}
+
+  .it-main .kv{width:80px;flex-shrink:0;text-align:right;font-size:11px;color:#606266;
+               white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums;}
+  .it-main .kv .kvn{color:#909399;margin-right:2px;font-size:10px;}
+  .it-main .kv .kv-sep{display:none;}
+  .it-main .kv > *:nth-child(n+3){display:none;}
+  .it-main .kv b{font-weight:600;}
+
+  .it-main .amt{width:80px;flex-shrink:0;text-align:right;font-size:12.5px;font-weight:600;
+                letter-spacing:0;font-variant-numeric:tabular-nums;}
+
+  .it-main .ops{width:104px;flex-shrink:0;display:flex;gap:8px;justify-content:flex-end;align-items:center;}
+  /* 知道了属低频操作，悬停才显形；用 visibility 保留占位，避免悬停时行宽跳动 */
+  .it-main .ops .it-mark{visibility:hidden;}
+  .it:hover .it-main .ops .it-mark{visibility:visible;}
+  .it.done .it-main .ops .it-mark{visibility:visible;}
+  .it-main .dx{display:none;}
+  .it-main .it-since{display:none;}
+
+  .it.p1 .it-main{padding:0 10px;}
+  .it.p1 .ops.p1-ops{width:auto;}
+  .it.p1 .it-block{font-size:10.5px;}
+
+  .it-mark{font-size:10.5px;color:#909399;padding:1px 5px;border-radius:3px;
+           white-space:nowrap;flex-shrink:0;transition:background .15s,color .15s;}
+  .it-mark:hover{background:#f0f2f5;color:#606266;}
+  .it-act{font-size:10.5px;padding:2px 6px;}
+  .it-undo{font-size:10.5px;}
+  .it-done-tag{font-size:10.5px;color:#909399;white-space:nowrap;}
+
+  .it.done .it-main{opacity:.45;}
+
+  .it::before{top:6px;bottom:6px;width:2px;border-radius:1px;}
+
+
+  /* ================================================================
+     V15 · 三区改表格 + 跨区勾选 + 分页 + 批量处理（AM-6985）
+     ================================================================ */
+  .board{display:grid;}
+  #dashPane{padding-bottom:72px;}
+  .rb{margin-bottom:0;}
+  .rb-head{padding:11px 14px;border-bottom:1px solid #ebeef5;}
+
+  .rb-body{display:none;}
+
+  .rb-table{width:100%;border-collapse:collapse;table-layout:fixed;}
+  .rb-table th{background:#f7f9fc;font-size:11.5px;color:#8a9099;font-weight:500;
+               text-align:left;padding:9px 10px;border-bottom:1px solid #ebeef5;white-space:nowrap;}
+  .rb-table td{padding:0 10px;height:42px;border-bottom:1px solid #f2f4f8;
+               font-size:12.5px;vertical-align:middle;overflow:hidden;}
+
+  tr.it{display:table-row;padding:0;}
+  tr.it::before{display:none;}
+  tr.it:hover td{background:#f7f9fc;}
+  tr.it.sel td{background:#ecf5ff;}
+  tr.it.done td{opacity:.5;}
+
+  tr.it td.ck{text-align:center;padding:0;width:44px;}
+  tr.it td.ck input{width:14px;height:14px;cursor:pointer;accent-color:#409eff;}
+  tr.it td.ck input:disabled{cursor:not-allowed;opacity:.45;}
+  tr.it td.obj{color:#1f2329;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  tr.it td.obj .objcat{display:inline;margin-left:6px;font-size:11px;color:#a0a4ab;font-weight:400;}
+  tr.it td.numcell{text-align:right;font-variant-numeric:tabular-nums;color:#303133;font-weight:600;}
+  tr.it td.rulecell{color:#606266;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  tr.it td.opscell{text-align:right;white-space:nowrap;}
+  tr.it td.opscell .it-mark{margin-right:10px;}
+  tr.it td.opscell .it-done-tag{margin-right:10px;}
+  tr.it td.opscell .it-act{padding:3px 9px;}
+  tr.it td.tgcell{overflow:hidden;}
+
+  tr.read-hd-tr td{height:30px;background:#fafbfd;color:#909399;font-size:11.5px;
+                   border-bottom:1px solid #f2f4f8;}
+
+  .rb-pager{display:flex;align-items:center;justify-content:flex-end;gap:12px;
+            padding:10px 14px;font-size:12px;color:#909399;}
+  .rb-pager .tot{color:#909399;}
+  .rb-pager .pgs{display:flex;gap:4px;align-items:center;}
+  .rb-pager .pgs a{min-width:26px;height:26px;line-height:24px;text-align:center;
+                   border:1px solid #e4e7ed;border-radius:4px;color:#606266;
+                   font-size:12px;cursor:pointer;text-decoration:none;padding:0 6px;}
+  .rb-pager .pgs a:hover{border-color:#409eff;color:#409eff;}
+  .rb-pager .pgs b{min-width:26px;height:26px;line-height:26px;text-align:center;
+                   border-radius:4px;background:#409eff;color:#fff;font-weight:500;
+                   font-size:12px;padding:0 6px;}
+  .rb-pager .pgs a.dis{color:#c0c4cc;border-color:#eff1f5;cursor:not-allowed;}
+  .rb-pager .pgs a.dis:hover{border-color:#eff1f5;color:#c0c4cc;}
+
+  .bulk-tip{display:flex;align-items:center;gap:8px;border-radius:8px;padding:8px 12px;
+            margin-bottom:10px;font-size:12px;line-height:1.6;
+            background:#f0f7ff;border:1px solid #cfe3fb;color:#3a6ea5;}
+  .bulk-tip.off{background:#f7f8fa;border-color:#e4e7ed;color:#909399;}
+  .bulk-tip b{font-weight:600;}
+  .bulk-tip .ico{width:16px;height:16px;line-height:16px;text-align:center;border-radius:50%;
+                 background:#409eff;color:#fff;font-size:10px;flex-shrink:0;}
+  .bulk-tip.off .ico{background:#c0c4cc;}
+
+  .bulk-bar{display:none;align-items:center;gap:12px;background:#fff;
+            border:1px solid #e4e7ed;border-radius:8px;padding:10px 16px;
+            margin-top:10px;position:sticky;bottom:0;z-index:50;
+            box-shadow:0 -2px 10px rgba(16,24,40,.05);}
+  .bulk-bar.show{display:flex;}
+  .bulk-bar .bsel{font-size:13px;color:#303133;}
+  .bulk-bar .bsel b{color:#409eff;font-weight:600;font-size:15px;margin:0 2px;}
+  .bulk-bar .bz{font-size:11.5px;color:#909399;margin-left:8px;}
+  .bulk-bar .sp{margin-left:auto;}
+  .bulk-bar button{font-family:inherit;font-size:13px;padding:6px 16px;border-radius:5px;
+                   cursor:pointer;border:1px solid #e4e7ed;background:#fff;color:#606266;}
+  .bulk-bar button:hover{border-color:#c0c4cc;}
+  .bulk-bar button.pri{background:#409eff;border-color:#409eff;color:#fff;font-weight:500;}
+  .bulk-bar button.pri:hover{background:#337ecc;}
+
+
+  /* ===== V16：三区并排（恢复 grid，表格压缩为 4 列） ===== */
+  .board{display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr));
+           gap:12px;margin-bottom:12px;align-items:stretch;}
+  .board > .rb{margin-bottom:0;}
+  .rb{min-width:0;}
+  .rb-table{table-layout:fixed;}
+  .rb-table th{padding:8px 10px;font-size:11px;}
+  .rb-table td{height:52px;padding:0 10px;}
+  .rb-table tr.it td.ck{padding:0;}
+  .rb-table tr.it td.obj{padding:5px 10px;line-height:1.35;}
+  .rb-table tr.it td.obj .o1{font-size:12.5px;font-weight:500;color:#1f2329;
+      overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .rb-table tr.it td.obj .o2{display:flex;align-items:center;gap:5px;margin-top:4px;overflow:hidden;}
+  .rb-table tr.it td.obj .o2 .tg{flex:0 0 auto;font-size:10px;line-height:1.6;padding:0 5px;
+      border-radius:3px;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .rb-table tr.it td.obj .o2 .rl{font-style:normal;font-size:10.5px;color:#a8adb6;
+      overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .rb-table tr.it td.numcell{font-size:12.5px;}
+  .rb-table tr.it td.opscell{padding:0 10px;overflow:visible;}
+  /* 「知道了」属低频操作：常态隐藏、悬停显形；保留占位避免行内跳动 */
+  .rb-table tr.it .it-mark{visibility:hidden;}
+  .rb-table tr.it:hover .it-mark,
+  .rb-table tr.it.done .it-mark{visibility:visible;}
+  .rb-table tr.it td.opscell .it-act{font-size:11.5px;padding:3px 7px;}
+  .rb-table tr.it td.opscell .it-mark{font-size:10.5px;margin-right:6px;color:#909399;white-space:nowrap;}
+  .rb-table tr.it td.opscell .it-done-tag{font-size:11px;margin-right:6px;}
+  .rb-table tr.it td.opscell .it-block{font-size:11px;}
+  /* 窄屏兜底：收窄指标与操作列，只留「去处理」 */
+  @media (max-width:1440px){
+    .rb-table colgroup col:nth-child(3){width:64px !important;}
+    .rb-table colgroup col:nth-child(4){width:104px !important;}
+    .rb-table tr.it .it-mark{display:none;}
+    .rb-table tr.it td.opscell{padding:0 8px;}
+  }
+  /* 表头「why」说明在并排宽度下放不下，收进 title */
+  .rb-head{flex-wrap:nowrap;padding:10px 12px;}
+  .rb-head .tt{font-size:13.5px;white-space:nowrap;}
+  .rb-head .cnt{margin-left:6px;font-size:11.5px;white-space:nowrap;overflow:hidden;}
+  .rb-head .cnt .cnt-sub{display:block;font-size:10.5px;margin-top:1px;}
+  .rb-head .why{display:none;}
+  /* 三区等高：分页贴底 */
+  .rb-pager{margin-top:auto;padding:8px 12px;gap:8px;font-size:11px;flex-wrap:wrap;}
+  .rb-pager .pgs a,.rb-pager .pgs b{min-width:22px;height:22px;line-height:20px;font-size:11.5px;padding:0 4px;}
+  /* 补足空行：保证每页行数一致、下边界整齐 */
+  .rb-table tr.filler td{border-bottom:none;}
+  .rb-table tr.read-hd-tr td{height:26px;font-size:11px;color:#a0a4ab;background:#fafbfc;padding:0 10px;}
+  .rb-table tr.it.p1 td.opscell{color:#a0a4ab;font-size:11px;}
+
+  /* ===== V16：批量带入广告管理的定位条加强 ===== */
+  .locbar.bulk{background:#eef5ff;border-color:#cfe0fb;}
+  .locbar.bulk .dot{background:#409eff;}
+  .locbar .chips span.on{background:#409eff;color:#fff;border-color:#409eff;}
+  .ltabs .ltab .c{display:inline-block;margin-left:5px;min-width:16px;height:16px;line-height:16px;
+      border-radius:8px;background:#409eff;color:#fff;font-size:10px;padding:0 4px;text-align:center;}
+
+
+  .land-filter{background:#fff;border:1px solid #eaeef5;border-radius:8px;padding:12px 14px;margin-bottom:12px;display:flex;flex-wrap:wrap;align-items:center;}
+  .land-filter .f-row{flex:1;}
+  .land-filter .f-btns{display:flex;gap:8px;margin-left:auto;}
+
+  /* ===== V17：区域头部（标题 + 总数 + 未读/已读切换） ===== */
+  .rb-head{display:block !important;padding:10px 12px 0 !important;border-bottom:none !important;}
+  .rb-head .rb-h1{display:flex;align-items:center;min-width:0;}
+  .rb-head .rb-h1 .tt{font-size:13.5px;white-space:nowrap;}
+  .rb-head .cnt-all{margin-left:auto;font-size:11px;color:#909399;white-space:nowrap;}
+  .rb-head .cnt-all b{color:#303133;font-weight:600;font-size:12px;}
+  .rb-tabs{display:flex;margin-top:8px;border-bottom:1px solid #ebeef5;}
+  .rtab{position:relative;padding:6px 14px 7px;font-size:12px;color:#606266;cursor:pointer;
+         border-bottom:2px solid transparent;margin-bottom:-1px;user-select:none;white-space:nowrap;}
+  .rtab b{font-weight:600;font-size:12px;}
+  .rtab:hover{color:#409eff;}
+  .rtab.on{color:#409eff;border-bottom-color:#409eff;}
+  .rtab.on b{color:#409eff;}
+
+  /* ===== V17：每页条数选择 ===== */
+  .rb-pager{justify-content:space-between !important;}
+  .rb-pager .psw{font-size:11px;color:#909399;white-space:nowrap;}
+  .rb-pager .psw select{font-family:inherit;font-size:11px;color:#606266;border:1px solid #e4e7ed;
+      border-radius:4px;padding:1px 3px;background:#fff;cursor:pointer;outline:none;}
+  .rb-pager .psw select:hover{border-color:#409eff;}
+
+  /* ===== V17：批量处理按钮移到三区右上角 ===== */
+  .bulk-tip{padding:8px 12px !important;}
+  .bulk-tip .tx{flex:1;min-width:0;}
+  .bulk-tip .bulk-bar{display:flex;align-items:center;gap:8px;margin-left:auto;}
+  .bulk-tip .bulk-bar .bsel{font-size:12px;color:#303133;white-space:nowrap;}
+  .bulk-tip .bulk-bar .bsel b{color:#409eff;font-weight:600;font-size:14px;margin:0 2px;}
+  .bulk-tip .bulk-bar .bz{font-size:11px;color:#909399;margin-left:4px;}
+  .bulk-tip .bulk-bar button{font-family:inherit;font-size:12px;padding:4px 12px;border-radius:5px;
+      cursor:pointer;border:1px solid #e4e7ed;background:#fff;color:#606266;white-space:nowrap;}
+  .bulk-tip .bulk-bar button:hover{border-color:#c0c4cc;}
+  .bulk-tip .bulk-bar button.pri{background:#409eff;border-color:#409eff;color:#fff;font-weight:500;}
+  .bulk-tip .bulk-bar button.pri:hover{background:#337ecc;}
+  .bulk-tip .bulk-bar button.pri:disabled{background:#bfd8f5;border-color:#bfd8f5;color:#fff;cursor:not-allowed;}
+
+  /* ===== V18：筛选条件与按钮同行 ===== */
+  .card.filters{display:flex;align-items:center;gap:16px;}
+  .card.filters .f-row{flex:1;min-width:0;}
+  .card.filters .f-btns{margin-left:auto;padding-bottom:0;flex:0 0 auto;}
+
+  /* ===== V18：说明条只留两句话，右侧放批量处理 ===== */
+  .rb-note{background:transparent !important;border:none !important;border-radius:0 !important;
+           padding:0 0 10px !important;margin-bottom:0 !important;
+           display:flex;align-items:center;gap:12px;}
+  .rb-note .tx{flex:1;min-width:0;font-size:11.5px;color:#8a9099;}
+  .rb-note .tx b{color:#5a6270;font-weight:600;}
+  .rb-note .cover{display:none !important;}
+  #bulkGo{flex:0 0 auto;min-width:88px;}
+  #bulkGo:disabled{background:#c7d9f0;border-color:#c7d9f0;color:#fff;cursor:not-allowed;}
+
+  /* ===== V18：区域头部压成一行 ===== */
+  .rb-head{display:flex !important;align-items:center;gap:8px;padding:10px 12px !important;
+           border-bottom:1px solid #ebeef5 !important;flex-wrap:nowrap;}
+  .rb-head .tt{font-size:13.5px;font-weight:600;color:#1f2329;white-space:nowrap;}
+  .rb-head .cnt-all{font-size:11px;color:#a0a4ab;white-space:nowrap;}
+  .rb-head .cnt-all b{color:#8a9099;font-weight:500;}
+  .rtab{margin:0 !important;padding:2px 9px !important;border:none !important;border-radius:11px !important;
+        font-size:11.5px;color:#8a9099;cursor:pointer;user-select:none;white-space:nowrap;line-height:1.7;
+        background:transparent;transition:background .15s,color .15s;}
+  .rtab b{font-weight:600;font-size:11.5px;color:inherit;}
+  .rtab:hover{background:#f2f4f8;color:#5a6270;}
+  .rtab.on{background:#409eff !important;color:#fff !important;}
+  .rtab.on b{color:#fff;}
+  .rb-head .markall{margin-left:auto;font-size:11.5px;color:#409eff;cursor:pointer;white-space:nowrap;}
+  .rb-head .markall:hover{text-decoration:underline;}
+
+  /* ===== V18：表格 5 列（勾选 / 对象 / 规则 / 指标 / 操作） ===== */
+  .rb-table td{height:56px !important;padding:0 8px !important;}
+  .rb-table th{padding:7px 8px !important;}
+  .rb-table tr.it td.obj{font-size:12.5px;font-weight:500;color:#1f2329;
+      overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  /* 规则允两行：判定条件通常长于列宽，单行会被截掉关键阈值 */
+  .rb-table tr.it td.rule{font-size:11px;color:#606266;line-height:1.4;white-space:normal;
+      display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+  .rb-table tr.it td.numcell{font-size:12.5px;}
+  .rb-table tr.it td.opscell{padding:0 8px !important;text-align:right;white-space:nowrap;}
+  /* 「知道了」按截图改为纯文字，去掉虚线边框，避免与「去处理」争宽 */
+  .rb-table tr.it td.opscell .it-mark{visibility:visible !important;font-size:11px;color:#909399;
+      margin-right:14px;white-space:nowrap;border:none !important;background:transparent !important;
+      padding:0 !important;border-radius:0 !important;}
+  .rb-table tr.it td.opscell .it-mark:hover{color:#409eff;background:transparent !important;}
+  .rb-table tr.it td.opscell .it-mark:hover{color:#409eff;}
+  .rb-table tr.it td.opscell .it-act{font-size:11px;padding:0;background:transparent;color:#409eff;white-space:nowrap;}
+  /* 已读行：与「知道了」同一视觉语言，纯文字不加重 */
+  .rb-table tr.it td.opscell .it-done-tag{margin-right:14px;font-size:11px;color:#a0a4ab;
+      background:transparent !important;padding:0 !important;border:none !important;border-radius:0 !important;}
+  .rb-table tr.it td.opscell .it-block{font-size:11px;}
+  .rb-table tr.it.done td.obj{color:#a0a4ab;}
+
+  /* 窄屏兜底：三区并排各只有约 367px，压缩列宽并收起「知道了」 */
+  @media (max-width:1440px){
+    .rb-table colgroup col:nth-child(3){width:110px !important;}
+    .rb-table colgroup col:nth-child(4){width:56px !important;}
+    .rb-table colgroup col:nth-child(5){width:66px !important;}
+    .rb-table tr.it .it-mark{display:none !important;}
+    .rb-table tr.it td.rule{font-size:10px;-webkit-line-clamp:3;line-height:1.3;}
+    .rb-table tr.it td.obj{font-size:11.5px;}
+    .rb-head{padding:8px 10px !important;}
+    .rb-head .tt{font-size:12.5px;}
+    .rb-head .rtab{font-size:11px;padding:1px 7px !important;}
+    .rb-head .markall{font-size:11px;}
+  }
+
+  /* 底部不再有 sticky 条，去掉预留空白 */
+  #dashPane{padding-bottom:0 !important;}
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <span class="brand">亚马逊广告管理</span>
+  <div class="mods">
+    <span class="mod" data-mod="bi">广告投放</span>
+    <span class="mod active" data-mod="bi">数据分析</span>
+    <span class="mod" data-mod="eff">提效管理</span>
+    <span class="mod" data-mod="log">广告日志</span>
+  </div>
+  <span class="user">游星雨 · 精品运营</span>
+</div>
+
+<div class="wrap">
+
+  <div class="crumb" id="crumb"></div>
+
+  <!-- ==========================================================
+       ★ V1.4 新增：跨模块带入条（提醒卡可跨卡跨页签多选）
+       ========================================================== -->
+  
+
+  <!-- ===== 现网页签结构 ===== -->
+  <div class="tabs" id="tabs"></div>
+
+  <!-- ===== 现网查询条件区 ===== -->
+  <div class="card filters">
+    <div class="f-row" id="fRow"></div>
+    <div class="f-btns">
+      <span class="btn primary" id="fQuery">查询</span>
+      <span class="btn" id="fReset">重置</span>
+    </div>
+  </div>
+
+  <!-- ==========================================================
+       ★ 本次新增：三个提醒模块
+       位置：只在「仪表盘」页签下，与该页签原有模块共存
+       ========================================================== -->
+  <div class="dash" id="dashPane">
+  <div class="rb-note">
+    <span class="tx">数据每日 <b>07:00</b> 更新 · 选定单一维度后，可跨三区勾选事项一键跳转批量处理</span>
+    <button class="btn primary" id="bulkGo" disabled>批量处理</button>
+  </div>
+    <div class="board">
+    <div class="rb todo">
+      <div class="rb-head">
+        <span class="tt">今日待办</span>
+        <span class="cnt">待处理 <b data-cnt="todo">0</b> 件<span class="cnt-done" data-cntdone="todo"></span></span>
+        <span class="why">明确动作，今日可执行</span>
+      </div>
+      <div class="rb-body" data-body="todo"></div>
+      <div class="rb-more" data-more="todo" style="display:none"></div>
+    </div>
+
+    <div class="rb week">
+      <div class="rb-head">
+        <span class="tt">本周优化</span>
+        <span class="cnt">待处理 <b data-cnt="week">0</b> 件<span class="cnt-done" data-cntdone="week"></span></span>
+        <span class="why">建议本周内完成</span>
+      </div>
+      <div class="rb-body" data-body="week"></div>
+      <div class="rb-more" data-more="week" style="display:none"></div>
+    </div>
+
+    <div class="rb risk">
+      <div class="rb-head">
+        <span class="tt">风险预警</span>
+        <span class="cnt">待处理 <b data-cnt="risk">0</b> 件<span class="cnt-done" data-cntdone="risk"></span></span>
+        <span class="why">需关注，暂不动手</span>
+      </div>
+      <div class="rb-body" data-body="risk"></div>
+      <div class="rb-more" data-more="risk" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- ==========================================================
+       仪表盘页签原有模块（三列布局，本次完整保留，不做任何删改）
+       ========================================================== -->
+  <div class="dgrid">
+
+    <!-- 左列 -->
+    <div class="col">
+      <div class="card">
+        <div class="dt">销售总览<span class="r">近 7 天</span></div>
+        <div class="dbody">
+          <div class="kpis">
+            <div class="kpi"><div class="lb">销售额</div><div class="v">¥0.00</div></div>
+            <div class="kpi"><div class="lb">花费</div><div class="v">¥0.00</div></div>
+            <div class="kpi"><div class="lb">订单量</div><div class="v">0</div></div>
+            <div class="kpi"><div class="lb">ACOS</div><div class="v">0.00%</div></div>
+            <div class="kpi"><div class="lb">转化率</div><div class="v">0.00%</div></div>
+            <div class="kpi"><div class="lb">退货率</div><div class="v">0.00%</div></div>
+            <div class="kpi"><div class="lb">ACOTS</div><div class="v">0.00%</div></div>
+            <div class="kpi"><div class="lb">ASOTS</div><div class="v">0.00%</div></div>
+            <div class="kpi"><div class="lb">CPC</div><div class="v">0.00</div></div>
+          </div>
+          <div class="dseg"><span class="on">日</span><span>周</span><span>月</span></div>
+          <svg class="spark" viewBox="0 0 300 112" preserveAspectRatio="none">
+            <line x1="0" y1="20" x2="300" y2="20" stroke="#f2f4f8"/>
+            <line x1="0" y1="55" x2="300" y2="55" stroke="#f2f4f8"/>
+            <line x1="0" y1="90" x2="300" y2="90" stroke="#f2f4f8"/>
+            <polyline fill="none" stroke="#409eff" stroke-width="1.6"
+              points="0,92 30,90 60,94 90,89 120,93 150,88 180,92 210,86 240,90 270,85 300,88"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="dt">ASIN 投产比分析<span class="r">花费 / 销售额</span></div>
+        <div class="dbody">
+          <div class="dseg"><span class="on">日</span><span>周</span><span>月</span></div>
+          <svg class="spark" viewBox="0 0 300 112" preserveAspectRatio="none">
+            <line x1="0" y1="30" x2="300" y2="30" stroke="#f2f4f8"/>
+            <line x1="0" y1="70" x2="300" y2="70" stroke="#f2f4f8"/>
+            <polyline fill="none" stroke="#f56c6c" stroke-width="1.6"
+              points="0,80 30,78 60,83 90,74 120,80 150,70 180,78 210,68 240,74 270,64 300,70"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- 中列 -->
+    <div class="col">
+      <div class="card">
+        <div class="dt">本月预算<span class="r">10/1 - 10/31</span></div>
+        <div class="dbody">
+          <div class="bud">
+            <div class="r1"><span>团队预算</span><span class="v">¥0.00</span><span class="d">10月1日 0%</span></div>
+            <div class="bar"><i style="width:0%;background:#409eff"></i></div>
+            <div class="lg"><span>10月1日</span><span>10月31日</span></div>
+          </div>
+          <div class="bud">
+            <div class="r1"><span>个人预算</span><span class="v">¥0.00</span><span class="d">10月31日 0%</span></div>
+            <div class="bar"><i style="width:0%;background:#67c23a"></i></div>
+            <div class="lg"><span>10月1日</span><span>10月31日</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="dt">ACOS 排行榜</div>
+        <div class="rbody">
+          <div class="rank"><div class="h"><span>广告活动</span><span class="n">Top 5</span></div>
+            <div class="it2"><span>GMY-1189A2-SP_MB2_1012</span><span class="v gain">144.1%</span></div>
+            <div class="it2"><span>GMY-875-SP_PA_DOT_3381</span><span class="v gain">88.1%</span></div>
+          </div>
+          <div class="rank"><div class="h"><span>关键词</span><span class="n">Top 5</span></div>
+            <div class="it2"><span>phone holder car</span><span class="v gain">68.2%</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="dt">ACOTS 排行榜</div>
+        <div class="rbody">
+          <div class="rank"><div class="h"><span>广告活动</span><span class="n">Top 5</span></div>
+            <div class="it2"><span>GMY-660-SP_SB_BRK_0092</span><span class="v gain">64.4%</span></div>
+          </div>
+          <div class="rank"><div class="h"><span>关键词</span><span class="n">Top 5</span></div>
+            <div class="it2"><span>car seat organizer</span><span class="v gain">55.6%</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右列 -->
+    <div class="col">
+      <div class="card">
+        <div class="rtabs"><span class="on">竞对匹配</span><span>新增推荐词</span><span>ASIN 表现</span></div>
+        <table>
+          <thead id="rHead"></thead>
+          <tbody id="rBody"></tbody>
+        </table>
+        <div class="rfoot">
+          <span>已选 <b id="rSel">0</b> 条 共 <b id="rTotal">0</b> 条</span>
+          <span class="r">
+            <span class="btn mini">20条/页</span>
+            <span class="btn mini">1 页</span>
+            <span class="btn mini">隐藏列</span>
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  </div>
+
+  <!-- ==========================================================
+       ★ V1.4：跨模块落地页（提效管理 &gt; 广告管理）
+       跳转后本区块出现；BI 侧 6 个页签的只读列表不再作为落点。
+       定位值永不写入筛选器，只做一次性跳转上下文。
+       ========================================================== -->
+  <div id="landPane">
+    <div class="land-top">
+      <span class="lt-t">广告管理</span>
+      <span class="lt-note">提效管理 · 可写页签（BI 侧 6 个页签全部只读，无法执行动作）</span>
+      <span class="lt-back" id="backBi">← 返回仪表盘提醒</span>
+    </div>
+    <div class="ltabs" id="ltabs"></div>
+
+    <div class="land-filter"><div class="f-row" id="fRow2"></div>
+      <div class="f-btns"><span class="btn">重置</span><span class="btn primary">查询</span></div>
+    </div>
+
+    <div class="locbar" id="locBar">
+      <span class="dot"></span>
+      <span class="tx" id="locTxt"></span>
+      <span class="chips" id="locChips"></span>
+      <span class="x fx" id="locFix" style="display:none">清除筛选并定位</span>
+      <span class="x mk" id="locMark" style="display:none">撤销知道了</span>
+      <span class="x cl" id="locClear">清除定位</span>
+    </div>
+
+    <div class="selbar" id="selBar">
+      <span class="sp"></span>
+      <span>已选 <b id="selN">0</b> 条 · 可直接批量操作</span>
+      <span class="ba">批量改预算</span>
+      <span class="ba">批量暂停</span>
+      <span class="ba">批量否定</span>
+    </div>
+
+    <div class="card list">
+      <div class="lh">
+        <span class="t" id="listTitle">广告管理</span>
+        <span class="n" id="listN"></span>
+        <span class="r">
+          <span class="btn mini">隐藏列</span>
+          <span class="btn mini">查看日志</span>
+        </span>
+      </div>
+      <table>
+        <thead id="lHead"></thead>
+        <tbody id="lBody"></tbody>
+      </table>
+      <div class="foot">共 <span id="lTotal">0</span> 条 · 每页 20 条</div>
+    </div>
+  </div>
+
+  <!-- ===== BI 侧只读列表（其余 5 个页签共用；仪表盘页签用右侧三页签表，不显示本区） ===== -->
+  <div id="listPane">
+  <div class="card list">
+    <div class="lh">
+      <span class="t" id="bListTitle">关键词列表</span>
+      <span class="n" id="bListN"></span>
+      <span class="r">
+        <span class="btn mini">隐藏列</span>
+        <span class="btn mini">查看日志</span>
+      </span>
+    </div>
+    <table>
+      <thead id="bHead"></thead>
+      <tbody id="bBody"></tbody>
+    </table>
+    <div class="foot">共 <span id="bTotal">0</span> 条 · 每页 20 条</div>
+  </div>
+  </div>
+
+</div>
+
+<script>
+/* ==========================================================================
+   数据源：全部取自现网 5 个页签的既有分类枚举，不新造概念
+   ASIN 5类 / 广告活动 4种预算状态 / 广告商品 价值评级+AI建议
+   关键词 5种异常 / 表现评定 5档 S~D
+   ========================================================================== */
+var AMT = function(n){ var a = Math.abs(n).toLocaleString('en-US'); return (n < 0 ? '-¥' : '¥') + a; };
+
+var DATA = {
+asin: {
+  todo: [
+    {t:'零单出血',tc:'g-bad',obj:'B0C2XT09K1',amt:132,days:3,dx:'近14天 广告花费 ≥ $100 且 广告订单量 = 0',why:'近14天 广告花费 $1,848（门槛 $100）且 广告订单量 0',adv:'点击已够、订单为 0，仍有花费。建议暂停花费最高的投放。',tags:[{n:'空耗',s:'ai',a:'点击已够、订单为 0，仍有花费。建议暂停花费最高的投放。'},{n:'点击差',s:'ai',a:'点击率低于类目水平，建议下调竞价并检查主图与标题。'}],rid:'a1'},
+    {t:'零单出血',tc:'g-bad',obj:'B0FJ12WQ5T',amt:96,days:1,dx:'近14天 广告花费 ≥ $100 且 广告订单量 = 0',why:'近14天 广告花费 $1,344（门槛 $100）且 广告订单量 0',adv:'本组口径：连续 14 天零单即暂停，不保留观察期。',tags:[{n:'空耗',s:'team',a:'本组口径：连续 14 天零单即暂停，不保留观察期。'}],rid:'a2'},
+  ],
+  week: [
+    {t:'自然端断裂',tc:'g-ok',obj:'B0CT55PL1Q',amt:42,days:9,dx:'近30天 广告订单量 ≥ 5 且 自然订单量 ≤ 1',why:'近30天 广告订单量 18，自然订单量 1',adv:'广告能出单、自然几乎不出，问题在 Listing 而非广告。',tags:[{n:'自然无单',s:'ai',a:'广告能出单、自然几乎不出，问题在 Listing 而非广告。'}],rid:'a5'},
+    {t:'自然端断裂',tc:'g-ok',obj:'B0D8KQ3M2R',amt:37,days:5,dx:'近30天 广告订单量 ≥ 5 且 自然订单量 ≤ 1',why:'近30天 广告订单量 11，自然订单量 0',adv:'本组口径：自然零单先查评论数与价格带，不做广告加价。',tags:[{n:'自然无单',s:'team',a:'本组口径：自然零单先查评论数与价格带，不做广告加价。'}],rid:'a6'},
+    {t:'高效可放量',tc:'g-ok',obj:'B0BK72NL4S',amt:66,days:4,dx:'近30天 自然销售额 ≥ $1,000 且 ACOS ≤ 15%',why:'近30天 自然销售额 $3,420，ACOS 11.8%',adv:'自然与广告双强，建议分两周逐步加预算，观察 ACOS 上浮幅度。',tags:[{n:'高效',s:'ai',a:'自然与广告双强，建议分两周逐步加预算，观察 ACOS 上浮幅度。'}],rid:'a7'},
+  ],
+  risk: [
+    {t:'高 ACOS 亏损',tc:'g-warn',obj:'B0CD47TQ8M',amt:88,days:6,dx:'近14天 ACOS ≥ 60% 且 广告订单量 ≥ 1',why:'近14天 ACOS 72.4%（线 60%），广告订单量 3',adv:'ACOS 为中位两倍以上，建议降竞价 15%，或收紧匹配方式。',tags:[{n:'买量偏贵-重',s:'ai',a:'ACOS 为中位两倍以上，建议降竞价 15%，或收紧匹配方式。'},{n:'缺利润率',s:'ai',a:'有单但利润被广告吃掉，建议核价后再决定是否继续。'}],rid:'a3'},
+    {t:'广告依赖过重',tc:'g-warn',obj:'B0BW29XYZ2',amt:210,days:12,dx:'近30天 ACOTS ≥ 25% 且 广告花费 ≥ $200',why:'近30天 ACOTS 31.6%（线 25%），广告花费 $6,300',adv:'广告花费占总销售额三成以上，建议压缩广告占比、先修承接。',tags:[{n:'广告负担过重',s:'ai',a:'广告花费占总销售额三成以上，建议压缩广告占比、先修承接。'}],rid:'a4'},
+  ],
+},
+campaign: {
+  todo: [
+    {t:'零单出血',tc:'g-bad',obj:'GMY-1189A2-SP_MB2_1012',amt:268,days:2,dx:'近14天 广告花费 ≥ $200 且 广告订单量 = 0',why:'近14天 广告花费 $3,752（门槛 $200）且 广告订单量 0',adv:'两周零单且花费最高，建议先降预算 50%，再决定是否暂停。',tags:[{n:'空耗',s:'ai',a:'两周零单且花费最高，建议先降预算 50%，再决定是否暂停。'}],rid:'c1'},
+    {t:'零单出血',tc:'g-bad',obj:'GMY-660-SP_SB_BRK_0092',amt:214,days:2,dx:'近14天 广告花费 ≥ $200 且 广告订单量 = 0',why:'近14天 广告花费 $2,996（门槛 $200）且 广告订单量 0',adv:'本组口径：SB 活动零单先停视频位，保留商品集测试。',tags:[{n:'空耗',s:'team',a:'本组口径：SB 活动零单先停视频位，保留商品集测试。'}],rid:'c2'},
+    {t:'高点击零转化',tc:'g-bad',obj:'GMY-2241-SP_AUTO_0031',amt:74,days:3,dx:'近14天 点击量 ≥ 150 且 广告订单量 = 0 且 广告花费 ≥ $50',why:'近14天 点击量 486，订单 0，花费 $1,036',adv:'点击充足但零转化，建议降价 10% 并核对搜索词相关性。',tags:[{n:'点击差',s:'ai',a:'点击充足但零转化，建议降价 10% 并核对搜索词相关性。'}],rid:'c3'},
+  ],
+  week: [
+    {t:'高效可加预算',tc:'g-ok',obj:'GMY-5520-SP_BROAD_0077',amt:58,days:6,dx:'近14天 ACOS ≤ 15% 且 广告订单量 ≥ 5 且 点击量 ≥ 100',why:'近14天 ACOS 12.3%，订单 32，点击 410',adv:'效率高且预算常打满，建议每周加 20% 预算。',tags:[{n:'预算可加',s:'ai',a:'效率高且预算常打满，建议每周加 20% 预算。'}],rid:'c6'},
+    {t:'高效可加预算',tc:'g-ok',obj:'GMY-6013-SP_CAT_0092',amt:44,days:3,dx:'近14天 ACOS ≤ 15% 且 广告订单量 ≥ 5 且 点击量 ≥ 100',why:'近14天 ACOS 9.6%，订单 14，点击 176',adv:'本组口径：加预算前先确认库存可支撑 21 天。',tags:[{n:'预算可加',s:'team',a:'本组口径：加预算前先确认库存可支撑 21 天。'}],rid:'c7'},
+  ],
+  risk: [
+    {t:'高 ACOS 亏损',tc:'g-warn',obj:'GMY-3007-SP_EXACT_0180',amt:152,days:8,dx:'近14天 ACOS ≥ 55% 且 广告订单量 ≥ 3',why:'近14天 ACOS 64.1%（线 55%），订单 9',adv:'有量但亏，建议降竞价 10~15%，或把高 ACOS 词单独分层。',tags:[{n:'买量偏贵-重',s:'ai',a:'有量但亏，建议降竞价 10~15%，或把高 ACOS 词单独分层。'}],rid:'c4'},
+    {t:'高 ACOS 亏损',tc:'g-warn',obj:'GMY-4118-SB_VIDEO_0026',amt:121,days:5,dx:'近14天 ACOS ≥ 55% 且 广告订单量 ≥ 3',why:'近14天 ACOS 58.7%（线 55%），订单 5',adv:'利润被广告吃掉，建议核价并与运营确认是否保量。',tags:[{n:'缺利润率',s:'ai',a:'利润被广告吃掉，建议核价并与运营确认是否保量。'}],rid:'c5'},
+  ],
+},
+product: {
+  todo: [
+    {t:'零销出血',tc:'g-bad',obj:'B0BN19RT4Z / MSKU G-97GUS-I87000118',amt:96,days:2,dx:'近14天 广告花费 ≥ $80 且 广告销量 = 0',why:'近14天 广告花费 $1,344（门槛 $80）且 广告销量 0',adv:'两周零销，建议暂停该商品投放或降竞价 20%。',tags:[{n:'空耗',s:'ai',a:'两周零销，建议暂停该商品投放或降竞价 20%。'}],rid:'p1'},
+    {t:'零销出血',tc:'g-bad',obj:'B0C7LMQ2XK / MSKU G-5G4US-I77000342',amt:84,days:1,dx:'近14天 广告花费 ≥ $80 且 广告销量 = 0',why:'近14天 广告花费 $1,176（门槛 $80）且 广告销量 0',adv:'该对象未命中任何标签标准（MSKU 未匹配到 ASIN 类目），无标签建议；按规则条件判断：两周有花费、零销量，建议先暂停该商品投放。',tags:[],rid:'p2'},
+  ],
+  week: [
+    {t:'高效可放量',tc:'g-ok',obj:'B0BZ83TR6Q / MSKU G-97GUS-I44000688',amt:46,days:5,dx:'近14天 ACOS ≤ 12% 且 广告销量 ≥ 10',why:'近14天 ACOS 10.4%，销量 41',adv:'效率高且有量，建议加预算或扩匹配，先确认库存。',tags:[{n:'可放量',s:'ai',a:'效率高且有量，建议加预算或扩匹配，先确认库存。'}],rid:'p5'},
+    {t:'高效可放量',tc:'g-ok',obj:'B0C91KD3WM / MSKU G-5G4US-I33000219',amt:39,days:2,dx:'近14天 ACOS ≤ 12% 且 广告销量 ≥ 10',why:'近14天 ACOS 8.1%，销量 17',adv:'效率高，可试探性扩匹配，观察两周转化。',tags:[{n:'可放量',s:'ai',a:'效率高，可试探性扩匹配，观察两周转化。'}],rid:'p6'},
+  ],
+  risk: [
+    {t:'高 ACOS 亏损',tc:'g-warn',obj:'B0D2XW8N1V / MSKU G-97GUS-I66000215',amt:118,days:7,dx:'近14天 ACOS ≥ 60% 且 广告销量 ≥ 2',why:'近14天 ACOS 68.9%（线 60%），销量 6',adv:'ACOS 为中位两倍以上，建议降竞价并核对售价与成本。',tags:[{n:'买量偏贵-重',s:'ai',a:'ACOS 为中位两倍以上，建议降竞价并核对售价与成本。'}],rid:'p3'},
+    {t:'高 ACOS 亏损',tc:'g-warn',obj:'B0CRM41K9P / MSKU G-5G4US-I55000107',amt:92,days:4,dx:'近14天 ACOS ≥ 60% 且 广告销量 ≥ 2',why:'近14天 ACOS 63.5%（线 60%），销量 3',adv:'本组口径：库存紧且买贵，先降竞价、不追加预算。',tags:[{n:'库存紧张且偏贵',s:'team',a:'本组口径：库存紧且买贵，先降竞价、不追加预算。'}],rid:'p4'},
+  ],
+},
+keyword: {
+  todo: [
+    {t:'零单出血',tc:'g-bad',obj:'side table with storage',amt:34,days:3,dx:'近14天 广告花费 ≥ $30 且 广告订单量 = 0',why:'近14天 广告花费 $476（门槛 $30）且 广告订单量 0',adv:'单周花费近 $240 且零单，建议否定该词或降竞价 30%。',tags:[{n:'空耗',s:'ai',a:'单周花费近 $240 且零单，建议否定该词或降竞价 30%。'}],rid:'k1'},
+    {t:'零单出血',tc:'g-bad',obj:'narrow nightstand',amt:31,days:1,dx:'近14天 广告花费 ≥ $30 且 广告订单量 = 0',why:'近14天 广告花费 $434（门槛 $30）且 广告订单量 0',adv:'本组口径：零单词先改精确匹配观察 7 天，再决定否定。',tags:[{n:'空耗',s:'team',a:'本组口径：零单词先改精确匹配观察 7 天，再决定否定。'}],rid:'k2'},
+  ],
+  week: [
+    {t:'需求上升机会',tc:'g-ok',obj:'small side table for small spaces',amt:22,days:4,dx:'近30天 搜索量趋势 ≥ 20% 且 ACOS ≤ 20% 且 广告订单量 ≥ 1',why:'近30天 搜索量趋势 +34%，ACOS 14.2%，订单 8',adv:'需求上涨且效率高，建议提价 5~10% 或扩到词组匹配。',tags:[{n:'可提价',s:'ai',a:'需求上涨且效率高，建议提价 5~10% 或扩到词组匹配。'}],rid:'k5'},
+    {t:'需求上升机会',tc:'g-ok',obj:'oak end table',amt:18,days:2,dx:'近30天 搜索量趋势 ≥ 20% 且 ACOS ≤ 20% 且 广告订单量 ≥ 1',why:'近30天 搜索量趋势 +26%，ACOS 17.4%，订单 3',adv:'本组口径：提价前先看竞品价格带，不单独提。',tags:[{n:'可提价',s:'team',a:'本组口径：提价前先看竞品价格带，不单独提。'}],rid:'k6'},
+    {t:'需求萎缩',tc:'g-ok',obj:'farmhouse end table',amt:38,days:11,dx:'近30天 搜索量趋势 ≤ -30% 且 广告花费 ≥ $30',why:'近30天 搜索量趋势 -38%，广告花费 $1,064',adv:'搜索需求明显下滑，建议逐步收缩投放，避免继续投入。',tags:[{n:'热度下降',s:'ai',a:'搜索需求明显下滑，建议逐步收缩投放，避免继续投入。'}],rid:'k7'},
+  ],
+  risk: [
+    {t:'高 ACOS 亏损',tc:'g-warn',obj:'bedside table wood',amt:52,days:9,dx:'近14天 ACOS ≥ 60% 且 广告订单量 ≥ 3',why:'近14天 ACOS 71.2%（线 60%），订单 6',adv:'高 ACOS 但有单，建议降价 20% 观察，不要直接否定。',tags:[{n:'买量偏贵-重',s:'ai',a:'高 ACOS 但有单，建议降价 20% 观察，不要直接否定。'}],rid:'k3'},
+    {t:'高 ACOS 亏损',tc:'g-warn',obj:'end table set of 2',amt:47,days:6,dx:'近14天 ACOS ≥ 60% 且 广告订单量 ≥ 3',why:'近14天 ACOS 62.8%（线 60%），订单 4',adv:'有单但利润薄，建议核价后再决定是否继续投。',tags:[{n:'缺利润率',s:'ai',a:'有单但利润薄，建议核价后再决定是否继续投。'}],rid:'k4'},
+  ],
+},
+};
+
+var TABS = [
+  {k:'dash',    name:'仪表盘'},
+  {k:'asin',    name:'ASIN'},
+  {k:'campaign',name:'广告活动'},
+  {k:'product', name:'广告商品'},
+  {k:'keyword', name:'关键词'},
+  {k:'grade',   name:'表现评定标准'}
+];
+
+/* ---------- 各页签查询条件（沿用现网字段） ---------- */
+var FILTERS = {
+  dash:[['站点','美国',''],['账号','全部',''],['业务员','全部',''],['维度','请选择',''],['规则','全部','']],
+  asin:[['销售组','全部',1],['账号','全部',1],['站点','全部',1],['业务员','全部',1],['AI标签','全部',1],['表现评定','全部',1],['日期','近30天','']],
+  campaign:[['账号','全部',1],['站点','全部',1],['业务员','全部',1],['预算状态','全部',1],['表现评定','全部',1],['日期','近7天','']],
+  product:[['账号','全部',1],['站点','全部',1],['业务员','全部',1],['标签','全部',1],['价值评级','全部',1],['在线状态','可售',1],['日期','近21天','']],
+  keyword:[['账号','全部',1],['站点','全部',1],['业务员','全部',1],['AI标签','全部',1],['关键词','请输入',2],['日期','近7天','']],
+  grade:[['账号','全部',1],['站点','全部',1],['业务员','全部',1],['表现评定','全部',1],['日期','近7天','']]
+};
+
+/* ---------- 各页签列表列 ---------- */
+var COLS = {
+  dash:['状态','ASIN','账号','站点','业务员','展示量','点击量','花费','订单量','销售额','ACOS'],
+  asin:['状态','ASIN','账号','站点','业务员','AI标签','花费标签','AI建议','表现评定','展示量','花费','订单量','ACOS'],
+  campaign:['状态','广告活动','账号','站点','业务员','每日预算','预算状态','花费分布','表现评定','花费','订单量','ACOS'],
+  product:['状态','ASIN','MSKU','账号','站点','业务员','AI标签','价值评级','AI建议','表现评定','花费','ACOS'],
+  keyword:['状态','关键词','匹配类型','AI标签','AI关键结论','表现评定','竞价','账号','站点','业务员','点击量','花费','订单量','ACOS'],
+  grade:['评定等级','维度','评定依据','建议操作','对象数','覆盖花费','覆盖销售额','覆盖ACOS']
+};
+
+/* ---------- 列表数据（用于演示"预选中 + 高亮"） ---------- */
+var ROWS = {
+  dash:[['B0FXB85B33','97GUS','US','张三','10,000','500','$626','20','$1,337','40.68%'],
+        ['B0DJLW81Y4','97GUS','US','张三','8,420','386','$512','16','$1,120','45.71%'],
+        ['B0C2XT09K1','97GUS','US','李四','3,210','210','$892','0','$0','—'],
+        ['B0BW29XYZ2','Y2US','US','张三','6,930','295','$430','14','$986','43.61%'],
+        ['B0D4KM8810','Y2US','UK','郭美怡','5,120','241','$368','11','$824','44.66%']],
+  asin:[['B0FXB85B33','97GUS','US','张三','Winning Product','高花费','建议新增','A - 优质级','10,000','$626','20','40.68%'],
+        ['B0DJLW81Y4','97GUS','US','张三','Best Asin','高花费','无建议','A - 优质级','8,420','$512','16','45.71%'],
+        ['B0C2XT09K1','97GUS','US','李四','Black Hole','很高花费','建议暂停','D - 淘汰级','3,210','$892','0','—'],
+        ['B0BW29XYZ2','Y2US','US','张三','Best Asin','中等花费','无建议','A - 优质级','6,930','$430','14','43.61%'],
+        ['B0D4KM8810','Y2US','UK','郭美怡','Winning Product','中等花费','建议新增','B - 观察级','5,120','$368','11','44.66%']],
+  campaign:[['GMY-1189A2-SP_MB2_1012','97GUS','US','张三','$50','严重不足','相对均衡','C - 预警级','$48','9','52.4%'],
+        ['GMY-875-SP_PA_DOT_3381','97GUS','US','李四','$80','严重不足','集中','C - 预警级','$77','6','58.1%'],
+        ['GMY-100366-SP_MB_2077','Y2US','US','张三','$30','偏紧','单一个体','C - 预警级','$26','4','49.8%'],
+        ['GMY-1189-SP_PA_CORE_01','Y2US','UK','郭美怡','$200','偏紧','相对均衡','B - 观察级','$166','21','33.2%'],
+        ['GMY-660-SP_SB_BRK_0092','97GUS','US','张三','$25','严重不足','相对均衡','C - 预警级','$25','3','41.5%']],
+  product:[['B0BN19RT4Z / G-Y2US-I87000118','97GUS','US','张三','Best Asin','Low Value','建议暂停','C - 预警级','$512','45.7%'],
+        ['B0FXB85B33 / G-Y2US-I87000922','97GUS','US','张三','Winning Product','High Value','建议新增','A - 优质级','$626','40.7%'],
+        ['B0CD47TQ8M / G-Y2US-I87000317','Y2US','US','李四','Bottom Asin','Price Killer','建议暂停','D - 淘汰级','$406','88.2%'],
+        ['B0D4KM8810 / G-Y2US-I87001145','Y2US','UK','郭美怡','Winning Product','High Value','建议新增','A - 优质级','$368','44.7%'],
+        ['B0GH63RY1K / G-Y2US-I87000733','97GUS','US','张三','Noise/Luck','Low Value','建议暂停','C - 预警级','$298','88.0%']],
+  keyword:[['running shoes','广泛','花费异常','ACOS 高于标准值 2.1 倍','C - 预警级','$0.85','Y2US','US','郭美怡','106','$80.95','2','68.2%'],
+        ['usb c to usb c cable','精确','转化异常','订单量 = 0','C - 预警级','$0.62','Y2US','US','郭美怡','86','$54.10','0','—'],
+        ['blender for shakes','词组','花费异常','单日花费超日预算 40%','C - 预警级','$1.05','97GUS','US','张三','142','$126.40','3','61.3%'],
+        ['phone holder car','广泛','转化异常','CVR 低于类目中位','C - 预警级','$0.74','97GUS','US','张三','98','$45.20','1','88.1%'],
+        ['dog bed large','词组','点击异常','CTR 持续走低','C - 预警级','$0.68','Y2US','UK','郭美怡','76','$39.80','2','55.6%']],
+  grade:[['S - 明星级','ASIN','ACOS ≤ 类目中位 0.7 倍且 CVR ≥ 1.25 倍','增加预算 15%','5','¥32,400','¥486,200','13.3%'],
+        ['B - 观察级','关键词','ACOS 处于中位 ±20% 区间','继续观察','34','¥58,700','¥241,300','24.3%'],
+        ['C - 预警级','广告商品','ACOS ≥ 类目中位 1.3 倍且持续 7 天','批量降竞价 15%','18','¥86,400','¥302,100','28.6%'],
+        ['D - 淘汰级','ASIN','ACOS ≥ 类目中位 1.6 倍且订单为 0','暂停投放','8','¥41,200','¥28,600','144.1%'],
+        ['C - 预警级','广告活动','预算利用率 ≥95% 且 ACOS 超目标','先止损再加量','6','¥22,800','¥35,400','64.4%']]
+};
+
+/* ASIN 类提醒落在「商品」页签（可暂停/启用），行主键是 MSKU、展示列才是 ASIN */
+var ASIN2MSKU = {
+  B09JKM2N7F:'G-Y2US-I8700178',
+  B0BGT21WQ7:'G-Y2US-I87000490',
+  B0BN19RT4Z:'G-Y2US-I8700170',
+  B0BW29XYZ2:'G-Y2US-I8700162',
+  B0C2XT09K1:'G-Y2US-I8700158',
+  B0CD47TQ8M:'G-Y2US-I8700182',
+  B0CT55PL1Q:'G-Y2US-I8700166',
+  B0CV88TQ0E:'G-Y2US-I8700174',
+  B0D4KM8810:'G-Y2US-I87001145',
+  B0DJLW81Y4:'G-Y2US-I8700154',
+  B0DKM44PQ2:'G-Y2US-I87000812',
+  B0FJ12WQ5T:'G-Y2US-I8700186',
+  B0FXB85B33:'G-Y2US-I8700150'
+};
+
+/* 表现评定是聚合结论，一条命中多个对象；按「建议操作」类型决定落哪个可写页签 */
+var GRADE_TGT = {
+  g1:'target', g2:'negative', g3:'campaign', g4:'target', g5:'product',
+  gw1:'campaign', gw2:'campaign', gw3:'campaign', gw4:'target',
+  gr1:'product', gr2:'product', gr3:'target', gr4:'negative'
+};
+
+/* ==========================================================================
+   V1.4 落点映射：BI 侧 5 个只读页签 → 广告管理 5 个可写页签
+   ------------------------------------------------------------------
+   为什么要跨模块：BI 侧 6 个页签全部只读，只能做诊断，无法执行动作。
+   「去处理」要把人送到真正能下手的地方，故一律落在「提效管理 > 广告管理」：
+     BI 关键词    → 投放      （改竞价 / 暂停）
+     BI 广告活动  → 广告活动  （改预算）
+     BI 广告商品  → 商品      （暂停 / 启用）
+     BI ASIN      → 商品      （同一批商品的另一视角，落点与广告商品一致）
+     BI 表现评定  → 广告活动  （加预算放量）／ 商品（暂停）／ 投放 ／ 否定投放（止损）
+   注意：这是「提醒事项的默认落点」，不是筛选条件，也绝不写入筛选器。
+   ========================================================================== */
+var TGT_OF = {
+  keyword:  'target',      /* 关键词 → 投放，可改竞价 */
+  campaign: 'campaign',    /* 广告活动 → 广告活动，可改预算 */
+  product:  'product',     /* 广告商品 → 商品，可暂停/启用 */
+  asin:     'product',     /* ASIN 与广告商品是同一批对象的两个视角，落点一致 */
+  grade:    'campaign'     /* 表现评定为聚合结论，逐条由 GRADE_TGT 覆盖 */
+};
+
+/* 落地页页签（广告管理 · 提效管理），与广告BI分析侧完全不同的字段集 */
+var LTABS = [
+  {k:'campaign',name:'广告活动'},
+  {k:'adgroup', name:'广告组'},
+  {k:'product', name:'商品'},
+  {k:'target',  name:'投放'},
+  {k:'negative',name:'否定投放'}
+];
+
+var FILTERS2 = {
+  campaign:[['账号','全部'],['站点','全部'],['业务员','全部'],['预算状态','全部'],['日期','近 7 天']],
+  adgroup: [['账号','全部'],['站点','全部'],['业务员','全部'],['投放类型','全部'],['日期','近 7 天']],
+  product: [['账号','全部'],['站点','全部'],['业务员','全部'],['价值评级','全部'],['在线状态','可售'],['日期','近 21 天']],
+  target:  [['账号','全部'],['站点','全部'],['业务员','全部'],['匹配类型','全部'],['日期','近 7 天']],
+  negative:[['账号','全部'],['站点','全部'],['业务员','全部'],['否定类型','全部'],['状态','全部']]
+};
+
+/* 每行 r[0] 为稳定业务主键（不展示），展示列 = r.slice(1) */
+var COLS2 = {
+  campaign:['广告活动','账号','站点','业务员','每日预算','预算状态','花费','ACOS','操作'],
+  adgroup: ['广告组','所属广告活动','账号','站点','业务员','默认竞价','花费','ACOS','操作'],
+  product: ['ASIN / MSKU','账号','站点','业务员','价值评级','花费','ACOS','操作'],
+  target:  ['投放对象','类型','所属广告组','账号','业务员','竞价','花费','ACOS','操作'],
+  negative:['否定词 / ASIN','否定类型','所属广告组','账号','业务员','添加日期','状态','操作']
+};
+
+/* 落地页列表数据 —— 行主键与 BI 侧提醒事项 obj 取值对齐，保证「去处理」能命中 */
+var ROWS2 = {
+  campaign:[
+    ['GMY-1189A2-SP_MB2_1012','97GUS','US','张三','¥50','严重不足','¥48','52.4%','调整预算'],
+    ['GMY-875-SP_PA_DOT_3381','97GUS','US','李四','¥80','严重不足','¥77','58.1%','调整预算'],
+    ['GMY-100366-SP_MB_2077','Y2US','US','张三','¥200','充裕','¥166','33.2%','调整预算'],
+    ['GMY-1189-SP_PA_CORE_01','Y2US','UK','郭美怡','¥300','充裕','¥312','30.8%','调整预算'],
+    ['GMY-225-SP_PA_BRAND_02','97GUS','US','张三','¥150','正常','¥141','47.5%','调整预算'],
+    ['GMY-1189-SP_PA_MB_5533', '97GUS', 'US', '张三', '¥70', '严重不足', '¥49', '60.0%', '调整预算'],
+    ['GMY-875-SP_PA_NIC_2210', '97GUS', 'US', '张三', '¥30', '严重不足', '¥22', '56.0%', '调整预算'],
+    ['GMY-100366-SP_MB_1147', '97GUS', 'US', '张三', '¥30', '严重不足', '¥28', '44.0%', '调整预算'],
+    ['GMY-660-SP_PA_CORE_02', '97GUS', 'US', '张三', '¥70', '严重不足', '¥65', '24.0%', '调整预算'],
+    ['GMY-1189A2-SP_SB_MB2_778', 'Y2US', 'US', '张三', '¥120', '偏紧', '¥91', '41.0%', '调整预算'],
+    ['GMY-875-SP_SD_PROD_4402', 'Y2US', 'UK', '郭美怡', '¥100', '充裕', '¥82', '27.0%', '调整预算']
+  ],
+  adgroup:[
+    ['SP_Manual_Core_01','GMY-1189A2-SP_MB2_1012','Y2US','US','张三','¥0.85','¥412','48.2%','修改竞价'],
+    ['SP_Manual_KW_01','GMY-100366-SP_MB_2077','Y2US','US','郭美怡','¥0.62','¥286','55.1%','修改竞价']
+  ],
+  product:[
+    ['G-97GUS-I87000301','B0C2XT09K1 / G-97GUS-I87000301','97GUS','US','小宇','Low Value','¥1,848','—','暂停'],
+    ['G-5G4US-I87000412','B0FJ12WQ5T / G-5G4US-I87000412','5G4US','US','小宇','Low Value','¥1,344','—','暂停'],    ['G-Y2US-I87000317','B0CD47TQ8M / G-Y2US-I87000317','Y2US','US','李四','Low Value','¥406','88.2%','暂停'],
+    ['G-Y2US-I87000922','B0FXB85B33 / G-Y2US-I87000922','97GUS','US','张三','High Value','¥626','40.7%','暂停'],
+    ['G-Y2US-I87000733','B0GH63RY1K / G-Y2US-I87000733','97GUS','US','张三','Noise/Luck','¥298','88.0%','暂停'],
+    ['G-Y2US-I87000118','B0BN19RT4Z / G-Y2US-I87000118','97GUS','US','张三','Low Value','¥512','45.7%','暂停'],
+    ['G-Y2US-I87001145', 'B0D4KM8810 / G-Y2US-I87001145', '97GUS', 'US', '张三', 'Price Killer', '¥602', '62.0%', '暂停'],
+    ['G-Y2US-I87000801', 'B0CV88TQ0E / G-Y2US-I87000801', '97GUS', 'US', '李四', 'Low Value', '¥356', '61.0%', '暂停'],
+    ['G-Y2US-I87000558', 'B0CT55PL1Q / G-Y2US-I87000558', 'Y2US', 'US', '张三', 'High Value', '¥635', '35.0%', '暂停'],
+    ['G-Y2US-I87000102', 'B0BW29XYZ2 / G-Y2US-I87000102', 'Y2US', 'US', '张三', 'Noise/Luck', '¥603', '63.0%', '暂停'],
+    ['G-Y2US-I87000933', 'B0FJ12WQ5T / G-Y2US-I87000933', '97GUS', 'US', '李四', 'Price Killer', '¥412', '72.0%', '暂停'],
+    ['G-Y2US-I87000490', 'B0BGT21WQ7 / G-Y2US-I87000490', 'Y2US', 'US', '张三', 'Noise/Luck', '¥263', '88.0%', '暂停'],
+    ['G-Y2US-I87000812', 'B0DKM44PQ2 / G-Y2US-I87000812', '97GUS', 'US', '李四', 'Noise/Luck', '¥388', '38.0%', '暂停'],
+    ['G-Y2US-I8700150', 'B0FXB85B33 / G-Y2US-I8700150', '97GUS', 'US', '李四', 'Price Killer', '¥612', '47.0%', '暂停'],
+    ['G-Y2US-I8700154', 'B0DJLW81Y4 / G-Y2US-I8700154', '97GUS', 'US', '李四', 'Low Value', '¥616', '51.0%', '暂停'],
+    ['G-Y2US-I8700158', 'B0C2XT09K1 / G-Y2US-I8700158', '97GUS', 'US', '李四', 'High Value', '¥620', '55.0%', '暂停'],
+    ['G-Y2US-I8700162', 'B0BW29XYZ2 / G-Y2US-I8700162', 'Y2US', 'UK', '郭美怡', 'High Value', '¥645', '80.0%', '暂停'],
+    ['G-Y2US-I8700166', 'B0CT55PL1Q / G-Y2US-I8700166', 'Y2US', 'UK', '郭美怡', 'Uncertainty', '¥649', '84.0%', '暂停'],
+    ['G-Y2US-I8700170', 'B0BN19RT4Z / G-Y2US-I8700170', '97GUS', 'US', '张三', 'Uncertainty', '¥674', '54.0%', '暂停'],
+    ['G-Y2US-I8700174', 'B0CV88TQ0E / G-Y2US-I8700174', '97GUS', 'US', '张三', 'Noise/Luck', '¥678', '58.0%', '暂停'],
+    ['G-Y2US-I8700178', 'B09JKM2N7F / G-Y2US-I8700178', '97GUS', 'US', '张三', 'Price Killer', '¥682', '62.0%', '暂停'],
+    ['G-Y2US-I8700182', 'B0CD47TQ8M / G-Y2US-I8700182', 'Y2US', 'US', '张三', 'Price Killer', '¥707', '87.0%', '暂停'],
+    ['G-Y2US-I8700186', 'B0FJ12WQ5T / G-Y2US-I8700186', 'Y2US', 'US', '张三', 'Low Value', '¥711', '36.0%', '暂停']
+  ],
+  target:[
+    ['bedside table with drawer','广泛','SP_Manual_KW_01','97GUS','小宇','¥0.62','¥412','—','修改竞价'],
+    ['farmhouse coffee table','词组','SP_Manual_KW_03','97GUS','小宇','¥0.78','¥388','—','修改竞价'],
+    ['bed frame queen size','精确','SP_Manual_KW_05','97GUS','小宇','¥0.90','¥356','—','修改竞价'],
+    ['wooden stool small','广泛','SP_Manual_KW_07','97GUS','小宇','¥0.55','¥332','—','修改竞价'],
+    ['modern console table','词组','SP_Manual_KW_06','97GUS','小宇','¥0.85','¥309','—','修改竞价'],
+    ['metal bed frame king','广泛','SP_Manual_KW_02','97GUS','小宇','¥0.80','¥268','—','修改竞价'],
+    ['oak bedside table','精确','SP_Manual_KW_09','97GUS','小宇','¥0.75','¥164','11.8%','修改竞价'],
+    ['white dresser for bedroom','词组','SP_Manual_KW_04','97GUS','小宇','¥0.95','¥198','15.6%','修改竞价'],
+    ['bed frame with headboard','广泛','SP_Manual_KW_08','Y2US','小宇','¥0.88','¥521','74.2%','修改竞价'],
+    ['nightstand set of 2','精确','SP_Manual_KW_10','Y2US','小宇','¥0.82','¥468','66.8%','修改竞价'],
+    ['tall bookshelf wood','广泛','SP_Manual_KW_11','Y2US','小宇','¥0.66','¥377','58.3%','修改竞价'],    ['running shoes','广泛','SP_Manual_KW_01','Y2US','郭美怡','¥0.62','¥81','68.2%','修改竞价'],
+    ['B0C2XT09K1','ASIN','SP_Manual_Core_01','Y2US','张三','¥0.85','¥892','—','暂停'],
+    ['blender for shakes','词组','SP_Manual_KW_03','97GUS','张三','¥0.78','¥126','61.3%','修改竞价'],
+    ['B0GH63RY1K','ASIN','SP_Manual_Core_02','97GUS','张三','¥0.90','¥298','—','暂停'],
+    ['phone holder car','广泛','SP_Manual_KW_05','97GUS','张三','¥0.55','¥45','88.1%','修改竞价'],
+    ['usb c to usb c cable', '广泛', 'SP_Manual_KW_07', 'Y2US', '张三', '¥0.85', '¥641', '51.0%', '修改竞价'],
+    ['dog bed large', '精确', 'SP_Manual_KW_06', '97GUS', '张三', '¥0.80', '¥164', '74.0%', '修改竞价'],
+    ['shower caddy corner', '精确', 'SP_Manual_KW_06', 'Y2US', '郭美怡', '¥0.80', '¥143', '53.0%', '修改竞价'],
+    ['wireless earbuds', '广泛', 'SP_Manual_KW_01', '97GUS', '张三', '¥0.55', '¥604', '54.0%', '修改竞价'],
+    ['standing desk', '广泛', 'SP_Manual_KW_01', '97GUS', '李四', '¥0.55', '¥190', '60.0%', '修改竞价'],
+    ['desk lamp led', '词组', 'SP_Manual_KW_05', '97GUS', '李四', '¥0.75', '¥310', '40.0%', '修改竞价'],
+    ['air fryer 5qt', '精确', 'SP_Manual_KW_03', '97GUS', '李四', '¥0.65', '¥302', '32.0%', '修改竞价'],
+    ['laptop stand', '词组', 'SP_Manual_KW_02', 'Y2US', '郭美怡', '¥0.60', '¥455', '85.0%', '修改竞价'],
+    ['smart watch for kids', '精确', 'SP_Manual_KW_09', 'Y2US', '张三', '¥0.95', '¥417', '47.0%', '修改竞价'],
+    ['cat window perch', '精确', 'SP_Manual_KW_06', '97GUS', '张三', '¥0.80', '¥180', '50.0%', '修改竞价'],
+    ['hamilton beach coffee', '广泛', 'SP_Manual_KW_07', '97GUS', '张三', '¥0.85', '¥160', '30.0%', '修改竞价'],
+    ['baby bottle warmer', '词组', 'SP_Manual_KW_05', 'Y2US', '张三', '¥0.75', '¥161', '31.0%', '修改竞价']
+  ],
+  negative:[
+    ['B0CD47TQ8M','否定商品','SP_Manual_Core_01','Y2US','李四','2026-10-11','已生效','查看'],
+    ['B0GH63RY1K','否定商品','SP_Manual_Core_02','97GUS','张三','2026-10-16','审核中','查看'],
+    ['usb c to usb c cable','否定精确','SP_Manual_KW_02','Y2US','郭美怡','2026-10-15','审核中','查看'],
+    ['cheap phone holder','否定词组','SP_Manual_KW_06','97GUS','张三','2026-10-09','已生效','查看']
+  ]
+};
+
+/* 「模拟筛选冲突」：把筛选器收窄到 US + 张三，用于演示定位失效兜底 */
+var NARROW = {site:'US', user:'张三'};
+var NIDX = {
+  campaign:{site:2,user:3}, adgroup:{site:3,user:4}, product:{site:3,user:4},
+  target:{user:4}, negative:{user:4}
+};
+
+/* ==========================================================================
+   渲染
+   ========================================================================== */
+var cur = 'dash';        /* 打开页面默认停在「仪表盘」——三个提醒模块只在这里 */
+var onLand = false;      /* 是否处于「提效管理 > 广告管理」落地页 */
+var hitRid = null;       /* 本次定位命中的一行 */
+var PICK = {};           /* 提醒卡勾选带入：rid -> true */
+var LOC = {on:false, rids:[], keys:{}, tabs:{}, objs:{}, srcs:{}, modes:{}, page:0};
+var curTab = 'campaign';
+var NARROW_ON = false;   /* 是否模拟筛选冲突 */
+
+/* 事项状态：待处理 / 已处理（原型内存态；真实实现由后端随事项返回 status 字段，见需求文档 6.4）
+   V1.2 双通道流转：① 用户手动标记（仅当日有效、可撤销）；② 系统次日数据恢复时自动出清。
+   处理完不是"消失"，而是从「待处理」变为「已处理」，仍留在原区；
+   次日清单全量重建、不继承手动标记——数据仍命中则静默重现为「待处理」，数据已恢复则该事项自动出清。 */
+var DONE = {};          /* rid -> 点击「知道了」的时间戳 */
+var REBORN = {};        /* rid -> 复发起始日期（次日跑批仍命中后恢复未读） */
+var READ_OPEN = {};     /* zone -> 已读区块是否展开 */
+
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+function nDoneOf(list){ var n = 0; list.forEach(function (x) { if (DONE[x.rid]) n++; }); return n; }
+
+/* ==========================================================================
+   V1.5 悬浮详情：行内 dx 只有一句数据结论，看不出「为什么命中」和「我该做什么」。
+   悬浮层把这两件事补齐：发生了什么（数据事实 + 判断依据）+ 具体操作建议。
+   两条硬约束：
+     · 只给硬指标与动作，不做效果预测（与 AM-6660 一致）
+     · 不放任何操作按钮 —— 提醒 ≠ 代办，动作仍在落点页由用户自行判断
+   文案按「类型标签」归并：同一类型在哪个页签命中，语义一致时共用一条。
+   ========================================================================== */
+
+
+/* ================= V15：表格 + 跨区勾选 + 分页 + 批量处理 ================= */
+var PG  = {todo:1, week:1, risk:1};
+var PSZ = {todo:5, week:5, risk:5};      /* 每区独立每页条数：5 / 10 / 20 */
+var RD  = {todo:'unread', week:'unread', risk:'unread'};  /* 每区独立视图：未读 / 已读 */
+var SEL = {};
+
+function bulkOn(){ return !!FILT.dim; }
+
+function selCount(){
+  var n = 0;
+  for (var k in SEL) if (SEL[k]) n++;
+  return n;
+}
+
+function selByZone(){
+  var m = {todo:0, week:0, risk:0};
+  for (var k in SEL) if (SEL[k] && m[SEL[k]] !== undefined) m[SEL[k]]++;
+  return m;
+}
+
+function syncBulkUI(){
+  var on = bulkOn();
+  var n = selCount();
+  var go = document.getElementById('bulkGo');
+  if (go){
+    go.disabled = (n === 0 || !on);
+    go.textContent = n > 0 ? ('批量处理 ' + n + ' 条') : '批量处理';
+    go.title = (n === 0) ? '请先勾选事项' : (on ? '' : '请先选定单一维度');
+  }
+  var bn = document.getElementById('bulkN');
+  if (bn) bn.textContent = n;
+  var bz = document.getElementById('bulkZ');
+  if (bz){
+    var m = selByZone(), parts = [];
+    if (m.todo) parts.push('今日待办 ' + m.todo);
+    if (m.week) parts.push('本周优化 ' + m.week);
+    if (m.risk) parts.push('风险预警 ' + m.risk);
+    bz.textContent = parts.length ? '（' + parts.join(' · ') + '）' : '';
+  }
+}
+
+function dimName(k){
+  for (var i = 0; i < DIMS.length; i++) if (DIMS[i].k === k) return DIMS[i].n;
+  return k || '';
+}
+
+/* 本区全部已读：跨页一次性处理，不受当前视图与分页限制 */
+function markAllRead(z){
+  var all = [];
+  if (cur === 'dash'){
+    ['asin','campaign','product','keyword','grade'].forEach(function(k){
+      ((DATA[k] && DATA[k][z]) || []).forEach(function(it){ all.push(it); });
+    });
+  } else {
+    all = ((DATA[cur] && DATA[cur][z]) || []).slice();
+  }
+  all = all.filter(passFilter);
+  var t = Date.now();
+  all.forEach(function(it){ if (!DONE[it.rid]) DONE[it.rid] = t++; });
+  PG[z] = 1;
+  renderBoard();
+}
+
+/* 表头全选框：本页全选 → 勾上；本页部分勾选 → 半选态 */
+function syncCkAll(){
+  var alls = document.querySelectorAll('.ckall');
+  for (var ai = 0; ai < alls.length; ai++){
+    var tb = alls[ai].closest('table');
+    if (!tb) continue;
+    var bx = tb.querySelectorAll('.rck');
+    var cn = 0;
+    for (var bi = 0; bi < bx.length; bi++){ if (bx[bi].checked) cn++; }
+    alls[ai].checked = (bx.length > 0 && cn === bx.length);
+    alls[ai].indeterminate = (cn > 0 && cn < bx.length);
+  }
+}
+
+function renderBoard(){
+  if (typeof hideTip === 'function') hideTip();
+
+  var NAME = {todo:'今日待办', week:'本周优化', risk:'风险预警'};
+  var html = '';
+  var canBulk = bulkOn();
+
+  ZONES.forEach(function(z){
+    var all = [];
+
+    if (cur === 'dash'){
+      ['asin','campaign','product','keyword','grade'].forEach(function(k){
+        ((DATA[k] && DATA[k][z]) || []).forEach(function(it){
+          var o = {};
+          for (var p in it) o[p] = it[p];
+          o.src = k;
+          if (!o.tab) o.tab = TGT_OF[k] || 'campaign';
+          all.push(o);
+        });
+      });
+      all.sort(function(a, b){
+        var da = a.days || 0, db = b.days || 0;
+        var ma = a.amt || 0,  mb = b.amt || 0;
+        if (z === 'todo') return (mb - ma) || (db - da);
+        return (db - da) || (mb - ma);
+      });
+    } else {
+      all = ((DATA[cur] && DATA[cur][z]) || []).slice();
+    }
+
+    all = all.filter(passFilter);
+
+    var nAll    = all.length;
+    var nUnread = all.filter(function(it){ return !DONE[it.rid]; }).length;
+    var nRead   = nAll - nUnread;
+    var showRead = (RD[z] === 'read');
+
+    var list = all.filter(function(it){ return showRead ? !!DONE[it.rid] : !DONE[it.rid]; });
+    if (showRead){
+      list.sort(function(a, b){ return (DONE[b.rid] || 0) - (DONE[a.rid] || 0); });
+    }
+
+    var ps = PSZ[z] || 5;
+    var total = list.length;
+    var pages = Math.max(1, Math.ceil(total / ps));
+    if (PG[z] > pages) PG[z] = pages;
+    if (PG[z] < 1) PG[z] = 1;
+    var from = (PG[z] - 1) * ps;
+    var pageList = list.slice(from, from + ps);
+
+    var rows = '';
+    pageList.forEach(function(it){
+      var isDone = !!DONE[it.rid];
+      var tgt = landTabOf(it);
+      var rk  = resolveKeyOf(it, tgt);
+      var metaRow = (typeof META !== 'undefined' && META[it.rid]) ? META[it.rid] : null;
+
+      var kv = '';
+      if (metaRow && metaRow.m && metaRow.m.length){
+        var x = metaRow.m[0];
+        kv = (x[1] === '' || x[1] === null || x[1] === undefined) ? '—' : esc(x[1]);
+      } else if (it.amt !== 0 && it.amt !== undefined && it.amt !== null){
+        kv = AMT(it.amt);
+      }
+
+      var tagTxt = (it.tags && it.tags.length) ? it.tags[0].n : '未命中标签';
+      /* 规则列展示判定条件（dx），分类名与标签移入行 tooltip */
+      var ruleTxt = String(it.dx || it.t || '');
+      var tipTxt  = tagTxt + (ruleTxt ? ' · ' + ruleTxt : '');
+
+      var ops = isDone
+        ? '<span class="it-done-tag">已读</span><span class="it-undo" data-undo="' + esc(it.rid) + '" data-zone="' + z + '">撤销</span>'
+        : '<span class="it-mark" data-mark="' + esc(it.rid) + '" data-zone="' + z + '">知道了</span><span class="it-act">去处理</span>';
+
+      var ckCell;
+      if (canBulk && !isDone){
+        ckCell = '<input type="checkbox" class="rck" data-ck="' + esc(it.rid) + '" data-czone="' + z + '"' +
+                 (SEL[it.rid] ? ' checked' : '') + '>';
+      } else {
+        ckCell = '<input type="checkbox" disabled title="' + (isDone ? '已读事项不参与批量处理' : '请选定单一维度后批量处理') + '">';
+      }
+
+      rows += '<tr class="it zone-' + z + (isDone ? ' done' : '') + (SEL[it.rid] ? ' sel' : '') + '"' +
+                ' data-rid="' + esc(it.rid) + '" data-zone="' + z + '"' +
+                ' data-tab="' + esc(tgt) + '" data-tgt="' + esc(tgt) + '"' +
+                ' data-key="' + esc(rk.key || it.obj) + '"' +
+                ' title="' + esc(tipTxt) + '">' +
+                '<td class="ck">' + ckCell + '</td>' +
+                '<td class="obj">' + esc(it.obj) + '</td>' +
+                '<td class="rule">' + esc(ruleTxt) + '</td>' +
+                '<td class="numcell">' + kv + '</td>' +
+                '<td class="opscell">' + ops + '</td>' +
+              '</tr>';
+    });
+
+    if (z === 'risk' && !showRead){
+      var p1 = [];
+      if (cur === 'dash'){
+        ['asin','campaign','product','keyword','grade'].forEach(function(k){
+          ((DATA[k] && DATA[k].p1) || []).forEach(function(p){ p1.push(p); });
+        });
+      } else {
+        p1 = (DATA[cur] && DATA[cur].p1) || [];
+      }
+      p1.forEach(function(p){
+        rows += '<tr class="it p1" data-tipkey="' + esc(p.t) + '" data-tc="g-warn" data-zone="' + z + '">' +
+                  '<td class="ck"><input type="checkbox" disabled title="依赖库存打通，暂不可批量处理"></td>' +
+                  '<td class="obj">' + esc(p.obj) + '</td>' +
+                  '<td class="rule">' + esc(p.t) + '</td>' +
+                  '<td class="numcell"></td>' +
+                  '<td class="opscell"><span class="it-block">依赖库存打通</span></td>' +
+                '</tr>';
+      });
+    }
+
+    var emptyTxt = showRead ? '本区暂无已读事项' : '本区暂无未读事项';
+    var isEmpty = (pageList.length === 0);
+    if (isEmpty){
+      rows = '<tr><td colspan="5" style="text-align:center;color:#a0a4ab;height:60px">' + emptyTxt + '</td></tr>';
+    }
+    /* 空态占一行，其余补空行，三区下边界仍对齐 */
+    var _fill = ps - (isEmpty ? 1 : pageList.length);
+    for (var _fi = 0; _fi < _fill; _fi++){
+      rows += '<tr class="filler"><td></td><td></td><td></td><td></td><td></td></tr>';
+    }
+
+    var selPage = pageList.filter(function(it){ return SEL[it.rid]; }).length;
+    var allSel  = pageList.length > 0 && selPage === pageList.length;
+    var hdCk = canBulk
+      ? '<input type="checkbox" class="ckall" data-cz="' + z + '"' + (allSel ? ' checked' : '') + '>'
+      : '<input type="checkbox" disabled>';
+
+    var head = '<div class="rb-head">' +
+                 '<span class="tt">' + NAME[z] + '</span>' +
+                 '<span class="cnt-all">共 <b>' + nAll + '</b></span>' +
+                 '<span class="rtab' + (showRead ? '' : ' on') + '" data-rtab="' + z + '" data-rd="unread">' +
+                   '未读 <b>' + nUnread + '</b></span>' +
+                 '<span class="rtab' + (showRead ? ' on' : '') + '" data-rtab="' + z + '" data-rd="read">' +
+                   '已读 <b>' + nRead + '</b></span>' +
+                 (nUnread > 0 ? '<span class="markall" data-markall="' + z + '">全部已读</span>' : '') +
+               '</div>';
+
+    var pagerHtml = '<div class="rb-pager">' +
+                      '<span class="psw">每页 <select class="psz" data-psz="' + z + '">' +
+                        [5, 10, 20].map(function(v){
+                          return '<option value="' + v + '"' + (v === ps ? ' selected' : '') + '>' + v + '</option>';
+                        }).join('') +
+                      '</select> 条</span>';
+    if (pages > 1){
+      pagerHtml += '<span class="pgs">';
+      pagerHtml += '<a class="pgb' + (PG[z] === 1 ? ' dis' : '') + '" data-pg="' + z + '" data-p="' + (PG[z] - 1) + '">‹</a>';
+      for (var pi = 1; pi <= pages; pi++){
+        pagerHtml += (pi === PG[z])
+          ? '<b>' + pi + '</b>'
+          : '<a class="pgb" data-pg="' + z + '" data-p="' + pi + '">' + pi + '</a>';
+      }
+      pagerHtml += '<a class="pgb' + (PG[z] === pages ? ' dis' : '') + '" data-pg="' + z + '" data-p="' + (PG[z] + 1) + '">›</a>';
+      pagerHtml += '</span>';
+    }
+    pagerHtml += '</div>';
+
+    html += '<div class="rb ' + z + '">' + head +
+              '<table class="rb-table">' +
+                '<colgroup><col style="width:28px"><col>' +
+                '<col style="width:152px"><col style="width:64px"><col style="width:108px"></colgroup>' +
+                '<thead><tr>' +
+                  '<th class="ck">' + hdCk + '</th>' +
+                  '<th>对象</th><th>规则</th>' +
+                  '<th style="text-align:right">指标</th><th style="text-align:right">操作</th>' +
+                '</tr></thead>' +
+                '<tbody>' + rows + '</tbody>' +
+              '</table>' +
+              pagerHtml +
+            '</div>';
+  });
+
+  var board = document.querySelector('.board');
+  if (board) board.innerHTML = html;
+
+  syncCkAll();
+
+  renderPickBar();
+  syncBulkUI();
+}
+
+function bulkBindOnce(){
+  if (window.__bulkBound) return;
+  window.__bulkBound = 1;
+
+  document.addEventListener('change', function(e){
+    var t = e.target;
+    /* 每区独立每页条数 */
+    if (t.classList && t.classList.contains('psz')){
+      var _pz = t.getAttribute('data-psz');
+      PSZ[_pz] = parseInt(t.value, 10) || 5;
+      PG[_pz] = 1;
+      renderBoard();
+      return;
+    }
+    if (t.classList && t.classList.contains('rck')){
+      var rid = t.getAttribute('data-ck');
+      if (t.checked) SEL[rid] = t.getAttribute('data-czone');
+      else delete SEL[rid];
+      var tr = t.closest('tr');
+      if (tr) tr.className = tr.className.replace(' sel', '') + (t.checked ? ' sel' : '');
+      /* 计数、分区统计与按钮可用性统一由 syncBulkUI 维护，避免两处口径不一致 */
+      syncBulkUI();
+      syncCkAll();
+      return;
+    }
+    if (t.classList && t.classList.contains('ckall')){
+      var z = t.getAttribute('data-cz');
+      var tbl = t.closest('table');
+      var boxes = tbl ? tbl.querySelectorAll('.rck') : [];
+      for (var i = 0; i < boxes.length; i++){
+        boxes[i].checked = t.checked;
+        var rid = boxes[i].getAttribute('data-ck');
+        if (t.checked) SEL[rid] = z; else delete SEL[rid];
+      }
+      renderBoard();
+    }
+  });
+
+  document.addEventListener('click', function(e){
+    /* 区域头部：全部已读 */
+    var ma = e.target.closest ? e.target.closest('.markall') : null;
+    if (ma){
+      markAllRead(ma.getAttribute('data-markall'));
+      return;
+    }
+    /* 区域头部：未读 / 已读切换 */
+    var rt = e.target.closest ? e.target.closest('.rtab') : null;
+    if (rt){
+      var _rz = rt.getAttribute('data-rtab');
+      RD[_rz] = rt.getAttribute('data-rd');
+      PG[_rz] = 1;
+      renderBoard();
+      return;
+    }
+    var a = e.target.closest ? e.target.closest('.pgb') : null;
+    if (a){
+      if (a.classList.contains('dis')) return;
+      var z = a.getAttribute('data-pg');
+      var p = parseInt(a.getAttribute('data-p'), 10);
+      if (!isNaN(p) && p >= 1){ PG[z] = p; renderBoard(); }
+      return;
+    }
+    if (e.target.id === 'bulkClear'){
+      SEL = {};
+      renderBoard();
+      return;
+    }
+    if (e.target.id === 'bulkGo'){
+      var n = selCount();
+      if (n === 0) return;
+      if (typeof indexItems === 'function') indexItems();
+      var items = [];
+      for (var rid in SEL){
+        if (SEL[rid] && ITEM_INDEX[rid]) items.push(ITEM_INDEX[rid]);
+      }
+      if (items.length && typeof openLand === 'function'){
+        openLand(items, {bulk:true});
+      } else if (typeof showScreen === 'function'){
+        showScreen(2);
+      }
+    }
+  });
+}
+
+var DIMS = [{k:'campaign',n:'广告活动'},{k:'asin',n:'ASIN'},{k:'product',n:'广告商品'},{k:'keyword',n:'关键词'}];
+var TAGMAP = {
+  asin:['零单出血','高 ACOS 亏损','广告依赖过重','自然端断裂','高效可放量'],
+  campaign:['零单出血','高点击零转化','高 ACOS 亏损','高效可加预算'],
+  product:['零销出血','高 ACOS 亏损','高效可放量'],
+  keyword:['零单出血','高 ACOS 亏损','需求上升机会','需求萎缩'],
+};
+
+var ACCS = ['97GUS','5G4US','Y2US'];
+/* 业务员与账号是归属关系：一个业务员可带多个账号，筛选时按账号归属换算 */
+var SALES_ACC = {'97GUS':'小宇','5G4US':'小宇','Y2US':'林薇'};
+var SALES = ['小宇','林薇'];
+var FILT = {accAll:true, accSel:{}, dim:'', tagAll:true, tagSel:{}, sales:''};
+
+function dimLabel(k){ for (var i=0;i<DIMS.length;i++){ if (DIMS[i].k===k) return DIMS[i].n; } return ''; }
+
+function renderFilters(){
+  var fs = FILTERS[cur] || [];
+  var html = fs.map(function(f){
+    var name = f[0], txt = f[1], dis = false;
+    if (name === '账号'){ txt = FILT.accAll ? '全部' : ('已选 ' + Object.keys(FILT.accSel).length + ' 个'); }
+    else if (name === '业务员'){ txt = FILT.sales || '全部'; }
+    else if (name === '维度'){ txt = FILT.dim ? dimLabel(FILT.dim) : '请选择'; }
+    else if (name === '规则'){
+      if (!FILT.dim){ txt = '请先选维度'; dis = true; }
+      else { txt = FILT.tagAll ? '全部' : ('已选 ' + Object.keys(FILT.tagSel).length + ' 个'); }
+    }
+    var ctl = '<span class="f-ctl' + (dis ? ' dis' : '') + '" data-f="' + esc(name) + '">' +
+              '<span class="cv">' + esc(txt) + '</span>' + (dis ? '' : '<span class="ar">▼</span>') + '</span>';
+    return '<span class="f-item"><span class="lb">' + esc(name) + '</span>' + ctl + '</span>';
+  }).join('');
+  document.getElementById('fRow').innerHTML = html;
+}
+
+function closeFilter(){ var p = document.getElementById('fPanel'); if (p) p.parentNode.removeChild(p); }
+
+function openFilter(name, anchor){
+  if (name === '规则' && !FILT.dim) return;
+  closeFilter();
+  var box = document.createElement('div');
+  box.className = 'f-panel'; box.id = 'fPanel';
+  var h = '';
+  if (name === '维度'){
+    h = DIMS.map(function(d){
+      return '<div class="fp-i' + (FILT.dim===d.k?' on':'') + '" data-dim="' + d.k + '">' + d.n + '</div>';
+    }).join('');
+  } else if (name === '账号'){
+    h = '<div class="fp-h"><span data-accall="1">全选</span><span data-accclear="1">清空</span></div>';
+    h += ACCS.map(function(a){
+      return '<div class="fp-i' + ((FILT.accAll||FILT.accSel[a])?' on':'') + '" data-acc="' + a + '">' + a + '</div>';
+    }).join('');
+    h += '<div class="fp-f"><span class="fp-btn" data-fpclose="1">确定</span></div>';
+  } else if (name === '业务员'){
+    h = ['全部'].concat(SALES).map(function(s){
+      var on = (s === '全部') ? !FILT.sales : (FILT.sales === s);
+      return '<div class="fp-i' + (on?' on':'') + '" data-sales="' + esc(s === '全部' ? '' : s) + '">' + s + '</div>';
+    }).join('');
+  } else if (name === '规则'){
+    var arr = TAGMAP[FILT.dim] || [];
+    h = arr.map(function(k){
+      return '<div class="fp-i' + ((FILT.tagAll||FILT.tagSel[k])?' on':'') + '" data-tag="' + esc(k) + '">' + esc(k) + '</div>';
+    }).join('');
+    h += '<div class="fp-f"><span class="fp-btn" data-fpclose="1">确定</span></div>';
+  } else { return; }
+  box.innerHTML = h;
+  document.body.appendChild(box);
+  var r = anchor.getBoundingClientRect();
+  box.style.left = Math.min(r.left, window.innerWidth - box.offsetWidth - 12) + 'px';
+  box.style.top = (r.bottom + 6) + 'px';
+}
+
+document.addEventListener('click', function(e){
+  var f = e.target.closest('[data-f]');
+  if (f){ openFilter(f.getAttribute('data-f'), f); e.stopPropagation(); return; }
+  var d = e.target.closest('[data-dim]');
+  if (d){ FILT.dim = d.getAttribute('data-dim'); FILT.tagAll = true; FILT.tagSel = {}; closeFilter(); renderFilters(); renderBoard(); return; }
+  var a = e.target.closest('[data-acc]');
+  if (a){ var k = a.getAttribute('data-acc'); FILT.accAll = false; if (FILT.accSel[k]) delete FILT.accSel[k]; else FILT.accSel[k] = true; renderFilters(); openFilter('账号', document.querySelector('[data-f="账号"]')); return; }
+  var sl = e.target.closest('[data-sales]');
+  if (sl){ FILT.sales = sl.getAttribute('data-sales'); closeFilter(); renderFilters(); renderBoard(); return; }
+  var t2 = e.target.closest('[data-tag]');
+  if (t2){ var k2 = t2.getAttribute('data-tag'); FILT.tagAll = false; if (FILT.tagSel[k2]) delete FILT.tagSel[k2]; else FILT.tagSel[k2] = true; renderFilters(); openFilter('规则', document.querySelector('[data-f="规则"]')); return; }
+  if (e.target.closest('[data-accall]')){ FILT.accAll = true; FILT.accSel = {}; renderFilters(); openFilter('账号', document.querySelector('[data-f="账号"]')); return; }
+  if (e.target.closest('[data-accclear]')){ FILT.accAll = false; FILT.accSel = {}; renderFilters(); openFilter('账号', document.querySelector('[data-f="账号"]')); return; }
+  if (e.target.closest('[data-fpclose]')){ closeFilter(); renderFilters(); renderBoard(); return; }
+  if (!e.target.closest('#fPanel')) closeFilter();
+});
+
+function passFilter(it){
+  if (FILT.dim && it.src !== FILT.dim) return false;
+  if (!FILT.tagAll && !FILT.tagSel[it.t]) return false;
+  if (!FILT.accAll){ var m = META[it.rid]; if (!m || !FILT.accSel[m.acc]) return false; }
+  if (FILT.sales){ var m2 = META[it.rid]; if (!m2 || SALES_ACC[m2.acc] !== FILT.sales) return false; }
+  return true;
+}
+
+/* 渲染列表 —— 仪表盘页签没有这张明细表（它用右侧「竞对匹配/新增推荐词/ASIN表现」表） */
+function renderList(){
+  var cols = COLS[cur] || [];
+  var wrap = document.getElementById('listPane');
+  if (cur === 'dash'){
+    wrap.style.display = 'none';
+    return;
+  }
+  wrap.style.display = '';
+  document.getElementById('listTitle').textContent = TABS.filter(function(t){return t.k===cur;})[0].name + '列表';
+  document.getElementById('lHead').innerHTML =
+    '<tr><th class="ck"><input type="checkbox"></th>' +
+    cols.map(function(c){ return '<th>' + esc(c) + '</th>'; }).join('') + '</tr>';
+
+  var rows = ROWS[cur] || [];
+  document.getElementById('lBody').innerHTML = rows.map(function(r, i){
+    var rid = 'r' + (i+1);
+    return '<tr data-rid="' + rid + '">' +
+      '<td class="ck"><input type="checkbox" class="ckbox"></td>' +
+      r.map(function(c){ return '<td class="pk">' + esc(c) + '</td>'; }).join('') +
+      '</tr>';
+  }).join('');
+  document.getElementById('lTotal').textContent = rows.length;
+  document.getElementById('listN').textContent = '当前筛选 ' + rows.length + ' 条';
+}
+
+/* 渲染仪表盘右侧「竞对匹配 / 新增推荐词 / ASIN表现」表 */
+var RTABS = [
+  {k:'竞对匹配', cols:['ASIN','关键词','价格','星级评分','评分'],
+   rows:[['B0FXB85B33','running shoes','$29.99','4.5','128'],['B0DJLW81Y4','wireless earbuds','$39.99','4.3','96'],
+         ['B0C2XT09K1','usb c cable','$12.99','3.8','41'],['B0BW29XYZ2','desk lamp led','$24.99','4.6','213'],
+         ['B0D4KM8810','standing desk','$159.00','4.4','187']]},
+  {k:'新增推荐词', cols:['关键词','匹配类型','来源 ASIN','预估点击','建议竞价'],
+   rows:[['car seat organizer','广泛','B0D4KM8810','1,240','$0.82'],['air fryer 5qt','词组','B0BW29XYZ2','860','$0.95'],
+         ['cat window perch','精确','B0FXB85B33','420','$0.68'],['shower caddy corner','广泛','B0DJLW81Y4','310','$0.55'],
+         ['dog bed large','词组','B0C2XT09K1','280','$0.62']]},
+  {k:'ASIN 表现', cols:['ASIN','AI标签','表现评定','花费','ACOS'],
+   rows:[['B0FXB85B33','Winning Product','A - 优质级','$626','40.7%'],['B0DJLW81Y4','Best Asin','A - 优质级','$512','45.7%'],
+         ['B0C2XT09K1','Black Hole','D - 淘汰级','$892','—'],['B0BW29XYZ2','Best Asin','A - 优质级','$430','43.6%'],
+         ['B0D4KM8810','Winning Product','B - 观察级','$368','44.7%']]}
+];
+var rCur = 0;
+
+function renderDashTable(){
+  if (cur !== 'dash') return;
+  var t = RTABS[rCur];
+  document.getElementById('rHead').innerHTML =
+    '<tr>' + t.cols.map(function(c){ return '<th>' + esc(c) + '</th>'; }).join('') + '</tr>';
+  document.getElementById('rBody').innerHTML = t.rows.map(function(r){
+    return '<tr>' + r.map(function(c){ return '<td class="pk">' + esc(c) + '</td>'; }).join('') + '</tr>';
+  }).join('');
+  document.getElementById('rTotal').textContent = t.rows.length;
+  var ts = document.querySelectorAll('#dashPane .rtabs span');
+  for (var i = 0; i < ts.length; i++){
+    ts[i].className = (i === rCur ? 'on' : '');
+  }
+}
+
+/* 渲染页签 */
+function renderTabs(){
+  document.getElementById('tabs').innerHTML = TABS.map(function(t){
+    return '<span class="tab' + (t.k === cur ? ' active' : '') + '" data-k="' + t.k + '">' + t.name + '</span>';
+  }).join('');
+}
+
+function renderAll(){
+  renderTabs(); renderFilters(); renderBoard(); renderList(); renderDashTable();
+
+  /* V1.4：面包屑统一写在 #crumb（V1.3 的 #crumbCur 已随定位条改造移除） */
+  var cr = document.getElementById('crumb');
+  if (cr){
+    var nm = (TABS.filter(function(t){ return t.k === cur; })[0] || {}).name || '';
+    cr.innerHTML = onLand
+      ? '\u63d0\u6548\u7ba1\u7406 &gt; \u5e7f\u544a\u7ba1\u7406'
+      : '\u6570\u636e\u5206\u6790 &gt; \u5e7f\u544aBI\u5206\u6790 &gt; ' + esc(nm);
+  }
+
+  var dp = document.getElementById('dashPane');
+  if (dp) dp.className = (cur === 'dash') ? 'dash show' : 'dash';
+  hitRid = null;
+}
+
+/* ==========================================================================
+   「去处理」：跳到对应页签 → 自动预选 → 滚动定位 → 高亮 3 秒
+   注意：这里只做「送到 + 选中」，不执行任何变更，也不代填参数。
+        改竞价 / 改预算 / 暂停 / 否定 等动作一律由用户到列表页自行决定。
+   ========================================================================== */
+
+function doHighlight(){
+  var tr = document.querySelector('#lBody tr[data-rid="' + hitRid + '"]');
+  if (!tr){
+    /* 兜底：目标行不在当前页，必须给出明确提示而不是白屏 */
+    document.getElementById('ctxTxt').innerHTML =
+      '来自仪表盘提醒的目标行不在当前分页/筛选结果中，请调整筛选条件后重试。<b>不会静默空列表。</b>';
+    return;
+  }
+  var box = tr.querySelector('.ckbox');
+  if (box) box.checked = true;
+  tr.classList.add('row-hit');
+  if (typeof tr.scrollIntoView === 'function'){
+    tr.scrollIntoView({behavior:'smooth', block:'center'});
+  }
+  setTimeout(function(){ tr.classList.remove('row-hit'); }, 3000);
+}
+
+var TIP_RULE = {
+  '花费异常': {
+    what:'花费超日预算上限 40%（<b>{dx}</b>），<b>是词自身低效</b>，不是账户整体下滑。',
+    adv:'「投放」页签<b>降竞价 20%~30%</b>，观察 3 天。',
+  },
+  '转化异常': {
+    what:'点击够、转化断档（<b>{dx}</b>），<b>主因多在商品端</b>。',
+    adv:'先核对该 ASIN 评价与价格，无问题再<b>降竞价 30%</b>。',
+  },
+  '点击异常': {
+    what:'CTR 低于类目中位（<b>{dx}</b>），<b>钱是花不出去</b>。',
+    adv:'词相关就<b>提竞价 10%</b> 抢位，不相关就<b>否定</b>。',
+  },
+  '流量异常': {
+    what:'展示/点击异常波动（<b>{dx}</b>），已排除预算与出价改动。',
+    adv:'本周<b>不调价</b>，先查「广告位」版位占比。',
+  },
+  '表现正常': {
+    what:'指标优于类目中位（<b>{dx}</b>），<b>还有放量空间</b>。',
+    adv:'<b>提预算或竞价 10%~15%</b>，分 2 次调。',
+  },
+  'Winning Product': {
+    what:'AI 判定高潜（<b>{dx}</b>），<b>流量供给不足</b>。',
+    adv:'<b>新增 3~5 个精准词</b>，并确认自动投放已开。',
+  },
+  'Best Asin': {
+    what:'账户标杆款（<b>{dx}</b>），<b>没吃满流量天花板</b>。',
+    adv:'<b>提日预算 20%~30%</b>，以近 7 日均花费为基准。',
+  },
+  'Black Hole': {
+    what:'典型<b>烧钱黑洞</b>（<b>{dx}</b>），<b>再投只会等比扩亏</b>。',
+    adv:'<b>暂停该 ASIN 全部投放</b>，预算转投 Best Asin。',
+  },
+  'Noise/Luck': {
+    what:'<b>无规律波动</b>（<b>{dx}</b>），<b>置信度不足</b>。',
+    adv:'<b>维持现状</b>，观察 5 天再定性。',
+  },
+  'Bottom Asin': {
+    what:'长期处于末尾（<b>{dx}</b>），<b>主因多在商品端</b>。',
+    adv:'先查定价与评价，<b>不建议直接暂停</b>。',
+  },
+  '严重不足': {
+    what:'流量被预算卡住（<b>{dx}</b>），<b>午后可能完全没展现</b>。',
+    adv:'<b>提日预算 30%~50%</b>，取近 7 日均花费 ×1.2。',
+  },
+  '偏紧': {
+    what:'连续多日提前耗尽（<b>{dx}</b>），<b>午后易断档</b>。',
+    adv:'<b>提日预算 15%~20%</b>，分两次调。',
+  },
+  '充足': {
+    what:'日预算远高于实际消耗（<b>{dx}</b>），<b>存在浪费可能</b>。',
+    adv:'流量竞价都正常就<b>降预算 20%</b>，竞价低则<b>提竞价 10%</b>。',
+  },
+  '适中': {
+    what:'预算与消耗匹配（<b>{dx}</b>），各项指标在目标区间。',
+    adv:'<b>维持现状</b>，不纳入本周操作清单。',
+  },
+  '建议暂停': {
+    what:'<b>广告带不动商品</b>（<b>{dx}</b>），继续投会放大亏损。',
+    adv:'<b>暂停该商品投放</b>，调价后再评估恢复。',
+  },
+  '建议新增': {
+    what:'High Value 商品（<b>{dx}</b>），<b>广告覆盖不足</b>。',
+    adv:'<b>新增精准词与商品投放</b>，分 3 天看 ACOS。',
+  },
+  'Uncertainty': {
+    what:'<b>数据量不足</b>（<b>{dx}</b>），属伪信号高发区。',
+    adv:'<b>不做任何投放调整</b>，满 30 天后重新评级。',
+  },
+  'High Value': {
+    what:'出单能力强（<b>{dx}</b>），<b>预算流量都没吃满</b>。',
+    adv:'<b>提预算 15%</b>，守住当前 ACOS 档位。',
+  },
+  'Low Value': {
+    what:'<b>撬动自然单能力弱</b>（<b>{dx}</b>），投产比持续偏低。',
+    adv:'先查自然排名，无改善再<b>降竞价 20%</b>。',
+  },
+  'Price Killer': {
+    what:'<b>点击单价高于类目</b>（<b>{dx}</b>），<b>零转化主因在价格</b>。',
+    adv:'<b>先调价或促销</b>，广告端<b>降竞价 20%</b>。',
+  },
+  'S 级': {
+    what:'<b>明星级</b>（<b>{dx}</b>），<b>本批最值得加码</b>。',
+    adv:'<b>提预算 20%~30%</b>，按周复核，别一次拉满。',
+  },
+  'B 级': {
+    what:'<b>观察级</b>（<b>{dx}</b>），<b>方向尚未成形</b>。',
+    adv:'<b>本周不调价不调预算</b>，走出中位再处理。',
+  },
+  'C 级': {
+    what:'C 级共性缺陷（<b>{dx}</b>），<b>可优化但未失控</b>。',
+    adv:'<b>降竞价 / 调预算 / 暂停</b>按对象类型分流。',
+  },
+  'D 级': {
+    what:'<b>淘汰级</b>（<b>{dx}</b>），<b>投产已确认严重倒挂</b>。',
+    adv:'<b>逐个暂停或否定</b>，先排除归因不唯一。',
+  },
+  '库存告急': {
+    what:'库存可售天数不足，广告仍按原节奏消耗（<b>{obj}</b>）。',
+    adv:'<b>暂停投放，或先降价清库存</b>。',
+    scope:'当前为 P1 预览，<b>不计入本区件数</b>、不提供去处理。'
+  }
+};
+
+function tabName(k){
+  for (var i = 0; i < LTABS.length; i++){ if (LTABS[i].k === k) return LTABS[i].name; }
+  return '';
+}
+
+/* 该事项「去处理」的落点页签：来源页签先映射，聚合类（表现评定）由 GRADE_TGT 逐条覆盖 */
+var ITEM_INDEX = {};
+
+/* 把 5 个只读页签的提醒事项按业务主键 rid 建索引，供悬浮详情按 data-rid 反查 */
+function indexItems(){
+  ITEM_INDEX = {};
+  ['keyword','campaign','product','asin','grade'].forEach(function(src){
+    var d = DATA[src];
+    if (!d) return;
+    ['todo','week','risk'].forEach(function(z){
+      (d[z] || []).forEach(function(it){
+        if (!it || !it.rid) return;
+        it.src = src;
+        if (!it.tab) it.tab = TGT_OF[src] || 'campaign';
+        ITEM_INDEX[it.rid] = it;
+      });
+    });
+  });
+}
+
+
+/* ==========================================================
+   V1.4 定位子系统：主键解析 / 带入条 / 落地页 / 定位失效
+   ========================================================== */
+/* ===== 对象档案与该对象当前指标（原型示例数据）=====
+   cat 来自对象所属类目；m = [指标名, 当前值, 阈值] */
+var META = {
+  a1:{acc:'97GUS',site:'美国',cat:'Home & Kitchen / End Tables',m:[['广告花费','$1,848','≥ $100'],['广告订单量','0','= 0']]},
+  a2:{acc:'5G4US',site:'美国',cat:'Home & Kitchen / Bath',m:[['广告花费','$1,344','≥ $100'],['广告订单量','0','= 0']]},
+  a3:{acc:'97GUS',site:'美国',cat:'Home & Kitchen / Bath',m:[['ACOS','72.4%','≥ 60%'],['广告订单量','3','≥ 1']]},
+  a4:{acc:'97GUS',site:'美国',cat:'Home & Kitchen / Furniture',m:[['ACOTS','31.6%','≥ 25%'],['广告花费','$6,300','≥ $200']]},
+  a5:{acc:'5G4US',site:'美国',cat:'Home & Kitchen / End Tables',m:[['广告订单量','18','≥ 5'],['自然订单量','1','≤ 1']]},
+  a6:{acc:'97GUS',site:'美国',cat:'Home & Kitchen / Bath',m:[['广告订单量','11','≥ 5'],['自然订单量','0','≤ 1']]},
+  a7:{acc:'97GUS',site:'美国',cat:'Home & Kitchen / Furniture',m:[['自然销售额','$3,420','≥ $1,000'],['ACOS','11.8%','≤ 15%']]},
+  c1:{acc:'97GUS',site:'美国',cat:'Home & Kitchen / Furniture',m:[['广告花费','$3,752','≥ $200'],['广告订单量','0','= 0']]},
+  c2:{acc:'5G4US',site:'美国',cat:'Home & Kitchen / Bath',m:[['广告花费','$2,996','≥ $200'],['广告订单量','0','= 0']]},
+  c3:{acc:'97GUS',site:'美国',cat:'Home & Kitchen / End Tables',m:[['点击量','486','≥ 150'],['广告花费','$1,036','≥ $50']]},
+  c4:{acc:'5G4US',site:'美国',cat:'Home & Kitchen / Furniture',m:[['ACOS','64.1%','≥ 55%'],['广告订单量','9','≥ 3']]},
+  c5:{acc:'97GUS',site:'美国',cat:'Home & Kitchen / Bath',m:[['ACOS','58.7%','≥ 55%'],['广告订单量','5','≥ 3']]},
+  c6:{acc:'97GUS',site:'美国',cat:'Home & Kitchen / End Tables',m:[['ACOS','12.3%','≤ 15%'],['广告订单量','32','≥ 5']]},
+  c7:{acc:'5G4US',site:'美国',cat:'Home & Kitchen / Bath',m:[['ACOS','9.6%','≤ 15%'],['广告订单量','14','≥ 5']]},
+  p1:{acc:'97GUS',site:'美国',cat:'Home & Kitchen / End Tables',m:[['广告花费','$1,344','≥ $80'],['广告销量','0','= 0']]},
+  p2:{acc:'5G4US',site:'美国',cat:'Home & Kitchen / Bath',m:[['广告花费','$1,176','≥ $80'],['广告销量','0','= 0']]},
+  p3:{acc:'97GUS',site:'美国',cat:'Home & Kitchen / Furniture',m:[['ACOS','68.9%','≥ 60%'],['广告销量','6','≥ 2']]},
+  p4:{acc:'5G4US',site:'美国',cat:'Home & Kitchen / End Tables',m:[['ACOS','63.5%','≥ 60%'],['广告销量','3','≥ 2']]},
+  p5:{acc:'97GUS',site:'美国',cat:'Home & Kitchen / Bath',m:[['ACOS','10.4%','≤ 12%'],['广告销量','41','≥ 10']]},
+  p6:{acc:'5G4US',site:'美国',cat:'Home & Kitchen / Furniture',m:[['ACOS','8.1%','≤ 12%'],['广告销量','17','≥ 10']]},
+  k1:{acc:'97GUS',site:'美国',cat:'Home & Kitchen / End Tables',m:[['广告花费','$476','≥ $30'],['广告订单量','0','= 0']]},
+  k2:{acc:'5G4US',site:'美国',cat:'Home & Kitchen / Bath',m:[['广告花费','$434','≥ $30'],['广告订单量','0','= 0']]},
+  k3:{acc:'97GUS',site:'美国',cat:'Home & Kitchen / Furniture',m:[['ACOS','71.2%','≥ 60%'],['广告订单量','6','≥ 3']]},
+  k4:{acc:'5G4US',site:'美国',cat:'Home & Kitchen / Bath',m:[['ACOS','62.8%','≥ 60%'],['广告订单量','4','≥ 3']]},
+  k5:{acc:'97GUS',site:'美国',cat:'Home & Kitchen / End Tables',m:[['搜索量趋势','+34%','≥ 20%'],['ACOS','14.2%','≤ 20%']]},
+  k6:{acc:'5G4US',site:'美国',cat:'Home & Kitchen / End Tables',m:[['搜索量趋势','+26%','≥ 20%'],['ACOS','17.4%','≤ 20%']]},
+  k7:{acc:'97GUS',site:'美国',cat:'Home & Kitchen / Furniture',m:[['搜索量趋势','-38%','≤ -30%'],['广告花费','$1,064','≥ $30']]},
+};
+
+var ZONES = ['todo','week','risk'];
+
+/* 该事项「去处理」的落点页签：聚合类（表现评定）由 GRADE_TGT 按 rid 覆盖 */
+function landTabOf(it){
+  if (it && it.rid && GRADE_TGT[it.rid]) return GRADE_TGT[it.rid];
+  return TGT_OF[it.src] || it.tab || 'campaign';
+}
+
+/* 落地页某页签的行主键（第一列即业务主键） */
+function rowsKeysOf(tab){
+  return (ROWS2[tab] || []).map(function(r){ return String(r[0]); });
+}
+
+/* 提醒事项 → 落地页行主键。exact 才能收窄定位；fuzzy 只用于提示，不收窄 */
+function resolveKeyOf(it, tab){
+  var rows = ROWS2[tab] || [];
+  var keys = rows.map(function(r){ return String(r[0]); });
+  var obj  = String((it && it.obj) || '');
+  var i, j;
+  if (keys.indexOf(obj) > -1) return {mode:'exact', key:obj};
+
+  /* obj 可能是 "ASIN / MSKU G-xxx" 这类复合串，逐片段试 */
+  var parts = obj.split(/[\s\/·]+/);
+  for (i = 0; i < parts.length; i++){
+    if (parts[i] && keys.indexOf(parts[i]) > -1) return {mode:'exact', key:parts[i]};
+  }
+  /* 任意单元格包含 obj（如 ASIN 落在商品页签的第二列）→ 命中该行 */
+  if (obj.length >= 4){
+    for (i = 0; i < rows.length; i++){
+      for (j = 0; j < rows[i].length; j++){
+        var cell = String(rows[i][j]);
+        if (cell === obj || cell.indexOf(obj) > -1) return {mode:'exact', key:String(rows[i][0])};
+      }
+    }
+  }
+  if (obj.length >= 4){
+    for (i = 0; i < rows.length; i++){
+      for (j = 0; j < rows[i].length; j++){
+        var c2 = String(rows[i][j]);
+        if (c2.length >= 4 && obj.indexOf(c2) > -1) return {mode:'fuzzy', key:String(rows[i][0])};
+      }
+    }
+  }
+  return {mode:'none', key:null};
+}
+
+function pickedItems(){
+  var out = [];
+  ['asin','campaign','product','keyword','grade'].forEach(function(k){
+    (DATA[k] ? (DATA[k].todo || []).concat(DATA[k].week || [], DATA[k].risk || []) : []).forEach(function(it){
+      if (PICK[it.rid]) out.push(it);
+    });
+  });
+  return out;
+}
+
+/* 顶部带入条：只报「已选 N 条 · 跨 M 个页签」，绝不写入筛选值 */
+function renderPickBar(){
+  var bar = document.getElementById('pickBar');
+  if (!bar) return;
+  var rids = Object.keys(PICK);
+  var tabs = {};
+  rids.forEach(function(rid){
+    var it = ITEM_INDEX[rid] || null;
+    if (!it){ indexItems(); it = ITEM_INDEX[rid] || null; }
+    if (it) tabs[landTabOf(it)] = 1;
+  });
+  var pn = document.getElementById('pickN');
+  var pt = document.getElementById('pickTabs');
+  if (pn) pn.textContent = rids.length;
+  if (pt) pt.textContent = Object.keys(tabs).length;
+  bar.className = (rids.length > 0) ? 'pickbar show' : 'pickbar';
+}
+
+/* 打开落地页：切屏 + 落首个可定位页签 + 渲染定位条 */
+/* 顶部导航高亮：BI 侧停「数据分析」，跳转落地页后停「提效管理」 */
+function setNav(onLandPage){
+  var mods = document.querySelectorAll('.nav .mod');
+  for (var i = 0; i < mods.length; i++){
+    var m = mods[i].getAttribute('data-mod') || '';
+    var act = onLandPage ? (m === 'eff') : (m === 'bi' && mods[i].textContent.indexOf('数据分析') > -1);
+    mods[i].className = act ? 'mod active' : 'mod';
+  }
+}
+
+function openLand(items, opt){
+  if (!items || !items.length) return;
+  var isBulk = !!(opt && opt.bulk);
+
+  LOC.on = true;
+  LOC.rids = []; LOC.keys = {}; LOC.tabs = {}; LOC.objs = {};
+
+  items.forEach(function(it){
+    LOC.rids.push(it.rid);
+    var tgt = landTabOf(it);
+    var rk  = resolveKeyOf(it, tgt);
+    if (rk.mode !== 'none' && rk.key){ LOC.keys[rk.key] = 1; LOC.tabs[tgt] = 1; }
+    LOC.objs[it.rid] = it.obj;
+  });
+
+  var tabs = Object.keys(LOC.tabs);
+  curTab = tabs.length ? tabs[0] : 'campaign';
+
+  /* 关键：进入落地页必须把仪表盘主体一并收起，否则落地页被挤到视口下方，看起来像没反应 */
+  var _dash = document.getElementById('dashPane');
+  if (_dash) _dash.style.display = 'none';
+  var _dg = document.querySelector('.dgrid');
+  if (_dg) _dg.style.display = 'none';
+  var _cardRow = document.querySelectorAll('.wrap > .card');
+  for (var _i = 0; _i < _cardRow.length; _i++){
+    if (_cardRow[_i].classList.contains('filters')) _cardRow[_i].style.display = 'none';
+  }
+
+  /* 关键：进入落地页必须把仪表盘主体一并收起，否则落地页被挤到视口下方，看起来像没反应 */
+  var _dash = document.getElementById('dashPane');
+  if (_dash) _dash.style.display = 'none';
+  var _dg = document.querySelector('.dgrid');
+  if (_dg) _dg.style.display = 'none';
+  var _cardRow = document.querySelectorAll('.wrap > .card');
+  for (var _i = 0; _i < _cardRow.length; _i++){
+    if (_cardRow[_i].classList.contains('filters')) _cardRow[_i].style.display = 'none';
+  }
+
+  onLand = true;
+  setNav(onLand);
+  document.getElementById('landPane').style.display = 'block';   /* CSS 默认 none，不能用空串恢复 */
+  document.getElementById('tabs').style.display = 'none';
+  document.getElementById('listPane').style.display = 'none';
+
+  var cr = document.getElementById('crumb');
+  if (cr) cr.innerHTML = '提效管理 &gt; 广告管理 &gt; <span id="crumbTab"></span>';
+
+  var chips = document.getElementById('locChips');
+  if (chips){
+    chips.innerHTML = tabs.map(function(k){
+      var c = locKeysOfTab(k).length;
+      return '<span data-loc-tab="' + k + '">' + esc(tabName(k)) +
+             (isBulk && c ? '<i class="c">' + c + '</i>' : '') + '</span>';
+    }).join('');
+  }
+  var tx = document.getElementById('locTxt');
+  if (tx){
+    if (isBulk){
+      tx.innerHTML = '来自仪表盘 <b>批量处理</b>：已带入 <b>' + LOC.rids.length +
+                     '</b> 条 · 落点页签 <b>' + tabs.map(tabName).join(' / ') +
+                     '</b>；带入行已高亮并勾选，可直接批量操作，也可切换页签继续核对；<b>筛选器未被改写</b>。';
+    } else {
+      tx.innerHTML = '来自仪表盘提醒：定位 <b>' + LOC.rids.length + '</b> 条 · 页签 <b>' +
+                     tabs.map(tabName).join(' / ') + '</b>；<b>筛选器未被改写</b>，仅高亮该行。';
+    }
+  }
+
+  var bar = document.getElementById('locBar');
+  if (bar) bar.className = isBulk ? 'locbar show bulk' : 'locbar show';
+  LOC.bulk = isBulk;
+  /* 已进入广告管理：仪表盘底部批量条必须收起，避免两个“已选”并存 */
+  var _bb = document.getElementById('bulkBar');
+  if (_bb) _bb.style.display = 'none';
+  var _crumb0 = document.getElementById('crumb');
+  if (_crumb0) _crumb0.innerHTML = '提效管理 &gt; 广告管理 &gt; <span id="crumbTab">' + esc(tabName(curTab)) + '</span>';
+
+  renderLandList();
+}
+
+/* 该页签内可定位的主键列表 */
+function locKeysOfTab(tab){
+  var out = [];
+  for (var k in LOC.keys){
+    if (!LOC.keys[k]) continue;
+    if (rowsKeysOf(tab).indexOf(k) > -1) out.push(k);
+  }
+  return out;
+}
+
+/* 落地页列表：定位只做收窄 + 勾选，筛选器始终渲染默认值 */
+function renderLandList(){
+  var tabs = document.getElementById('ltabs');
+  if (tabs){
+    tabs.innerHTML = LTABS.map(function(t){
+      return '<span class="ltab' + (t.k === curTab ? ' active' : '') + '" data-k="' + t.k + '">' + t.name + '</span>';
+    }).join('');
+  }
+
+  /* 筛选器：永远只渲染默认值，定位值不写入（V1.4 铁律） */
+  var fr = document.getElementById('fRow2');
+  if (fr){
+    var fs = FILTERS2[curTab] || [];
+    fr.innerHTML = fs.map(function(f){
+      return '<span class="f-item"><span class="lb">' + esc(f[0]) + '</span>' +
+             '<span class="f-ctl"><span class="cv">' + esc(f[1]) + '</span><span class="ar">▼</span></span></span>';
+    }).join('');
+  }
+
+  var cols = COLS2[curTab] || [];
+  var head = document.getElementById('lHead');
+  if (head){
+    head.innerHTML = '<tr><th class="ck"><input type="checkbox"></th>' +
+      cols.map(function(c){ return '<th>' + esc(c) + '</th>'; }).join('') + '</tr>';
+  }
+
+  var rows = ROWS2[curTab] || [];
+  var keys = rows.map(function(r){ return String(r[0]); });
+
+  var show = [];
+  var tabHit = LOC.on ? locKeysOfTab(curTab).length : 0;
+  if (LOC.on && tabHit > 0){
+    keys.forEach(function(k, i){ if (LOC.keys[k]) show.push(i); });
+  } else {
+    rows.forEach(function(r, i){ show.push(i); });
+  }
+
+  /* 筛选冲突演示：收窄到 US + 张三 */
+  if (NARROW_ON){
+    var nx = NIDX[curTab] || {};
+    show = show.filter(function(i){
+      var r = rows[i];
+      return r[nx.site] === NARROW.site && r[nx.user] === NARROW.user;
+    });
+  }
+
+  var body = document.getElementById('lBody');
+  if (body){
+    body.innerHTML = show.map(function(i){
+      var r = rows[i], k = keys[i];
+      var hit = !!LOC.keys[k];
+      return '<tr data-key="' + esc(k) + '"' + (hit ? ' class="row-hit"' : '') + '>' +
+             '<td class="ck"><input type="checkbox" class="ckbox"' + (hit ? ' checked' : '') + '></td>' +
+             r.map(function(c){ return '<td class="pk">' + esc(c) + '</td>'; }).join('') +
+             '</tr>';
+    }).join('');
+  }
+
+  var tt = document.getElementById('listTitle');
+  if (tt) tt.textContent = '广告管理';
+  var ln = document.getElementById('listN');
+  if (ln) ln.textContent = show.length + ' 条';
+  var lt = document.getElementById('lTotal');
+  if (lt) lt.textContent = show.length;
+  var lf = document.getElementById('lFoot');
+  if (lf){
+    lf.innerHTML = LOC.on
+      ? '已定位 <b>' + show.length + '</b> 条 · 其余已隐藏（共 ' + rows.length + ' 条）'
+      : '共 ' + rows.length + ' 条';
+  }
+
+  /* 目标不在结果集 → 警示态 + 「清除筛选并定位」 */
+  var bar = document.getElementById('locBar');
+  if (bar && LOC.on){
+    var missing = (show.length === 0);
+    bar.className = missing ? 'locbar show warn' : 'locbar show';
+    var fx = document.getElementById('locFix');
+    if (fx) fx.style.display = missing ? '' : 'none';
+    var mk = document.getElementById('locMark');
+    if (mk) mk.style.display = (missing || LOC.bulk) ? 'none' : '';
+    if (missing){
+      var tx2 = document.getElementById('locTxt');
+      if (tx2) tx2.innerHTML = '目标不在当前结果集：筛选器把 <b>' + LOC.rids.length +
+                               '</b> 条带入项全部排除。可点「清除筛选并定位」退出收窄。';
+    }
+  }
+
+  var _ct = document.getElementById('crumbTab');
+  if (_ct) _ct.textContent = tabName(curTab);
+  if (LOC.on && LOC.bulk && !tabHit){
+    var _ltx = document.getElementById('locTxt');
+    if (_ltx){
+      _ltx.innerHTML = '来自仪表盘 <b>批量处理</b>：已带入 <b>' + LOC.rids.length +
+                       '</b> 条，均不在当前页签；本页签显示全量 ' + rows.length +
+                       ' 条，可切换页签查看带入项。';
+    }
+  }
+
+  updateSelBar();
+}
+
+function updateSelBar(){
+  var bar = document.getElementById('selBar');
+  var sn = document.getElementById('selN');
+  if (!bar || !sn) return;
+  var cbs = document.querySelectorAll('#lBody .ckbox');
+  var n = 0;
+  for (var i = 0; i < cbs.length; i++){ if (cbs[i].checked) n++; }
+  sn.textContent = n;
+  bar.className = (n > 0) ? 'selbar show' : 'selbar';
+}
+
+/* 返回 BI 侧：清掉落地页显示态，不改变筛选器 */
+function backToBi(){
+  var _dash = document.getElementById('dashPane'); if (_dash) _dash.style.display = '';
+  var _dg = document.querySelector('.dgrid'); if (_dg) _dg.style.display = '';
+  var _cardRow = document.querySelectorAll('.wrap > .card');
+  for (var _i = 0; _i < _cardRow.length; _i++){
+    if (_cardRow[_i].classList.contains('filters')) _cardRow[_i].style.display = '';
+  }
+  var _dash = document.getElementById('dashPane'); if (_dash) _dash.style.display = '';
+  var _dg = document.querySelector('.dgrid'); if (_dg) _dg.style.display = '';
+  var _cardRow = document.querySelectorAll('.wrap > .card');
+  for (var _i = 0; _i < _cardRow.length; _i++){
+    if (_cardRow[_i].classList.contains('filters')) _cardRow[_i].style.display = '';
+  }
+  onLand = false;
+  setNav(false);
+  var _bb2 = document.getElementById('bulkBar');
+  if (_bb2) _bb2.style.display = '';
+  LOC.bulk = false;
+  if (typeof syncBulkUI === 'function') syncBulkUI();
+  /* 返回即结束本次带入：勾选只是跳转用的一次性上下文，不带回 BI 侧继续累积 */
+  PICK = {};
+  document.getElementById('landPane').style.display = 'none';
+  document.getElementById('tabs').style.display = '';
+  document.getElementById('listPane').style.display = '';
+  renderAll();
+}
+
+/* 用户改筛选 / 点查询 → 定位自动失效（明说这不是 bug） */
+function invalidateLocateByFilter(){
+  if (!LOC.on) return false;
+  LOC.on = false;
+  LOC.rids = []; LOC.keys = {}; LOC.tabs = {}; LOC.objs = {};
+  var bar = document.getElementById('locBar');
+  if (bar) bar.className = 'locbar';
+  var fx = document.getElementById('locFix');
+  if (fx) fx.style.display = 'none';
+  var mk = document.getElementById('locMark');
+  if (mk) mk.style.display = 'none';
+  return true;
+}
+
+
+var TIP_ON = { rid: '' };
+
+function fillTip(tpl, it){
+  return tpl
+    .replace(/\{dx\}/g, it.dx ? esc(it.dx) : '')
+    .replace(/\{obj\}/g, it.obj ? esc(it.obj) : '');
+}
+
+function tipHtmlOf(it, zone, isP1){
+  var r = TIP_RULE[it.t] || null;
+  var what = it.why ? esc(it.why) : (r ? fillTip(r.what, it) : fillTip('数据结论：<b>{dx}</b>。', it));
+  var adv  = it.adv ? esc(it.adv) : (r ? fillTip(r.adv, it) : '在落点页核对数据后，再决定是否调整投放。');
+  var scope = (r && r.scope) ? fillTip(r.scope, it) : '';
+  var meta = (typeof META !== 'undefined' && META[it.rid]) ? META[it.rid] : null;
+  var DIMN = {asin:'ASIN', campaign:'广告活动', product:'广告商品', keyword:'关键词'};
+
+  var h = '<div class="tip-hd">' +
+          '<span class="tip-obj">' + esc(it.obj) + '</span></div>';
+
+  if (meta) {
+    h += '<div class="tip-meta">' + esc((DIMN[it.src] || '') + ' · ' + meta.acc + ' · ' + meta.site + ' · ' + meta.cat) + '</div>';
+  }
+
+  h += '<div class="tip-row"><div class="tip-k">判定条件</div><div class="tip-v"><b>' + esc(it.t) + '</b>：' + esc(it.dx || '') + '</div></div>';
+
+  if (meta && meta.m && meta.m.length) {
+    h += '<div class="tip-row"><div class="tip-k">该对象当前指标值</div><table class="tip-mt">';
+    meta.m.forEach(function (x) {
+      var vv = (x[1] === '' || x[1] === null || x[1] === undefined) ? '—' : x[1];
+      var vcls = (x[1] === '' || x[1] === null || x[1] === undefined) ? ' class="v empty"' : ' class="v"';
+      h += '<tr><td class="k">' + esc(x[0]) + '</td><td' + vcls + '>' + esc(vv) + '</td></tr>';
+    });
+    h += '</table></div>';
+  }
+
+  /* 标签与操作建议同行；两者皆空记「-」，有标签无建议则建议留空 */
+  var hasTag = !!(it.tags && it.tags.length);
+  var tagShow = hasTag
+    ? it.tags.map(function (x) {
+        return '<span class="tg ' + (x.s === 'team' ? 'g-warn' : 'g-ok') + '" style="margin-right:5px">' + esc(x.n) + '</span>';
+      }).join('')
+    : '-';
+  var advShow = hasTag ? esc(it.adv || '') : '-';
+  h += '<div class="tip-row" style="display:block;line-height:1.75">' +
+         '<span style="color:#a0a4ab;margin-right:5px">标签</span>' + tagShow +
+         '<span style="color:#a0a4ab;margin:0 5px 0 14px">操作建议</span>' + advShow +
+       '</div>';
+
+  if (scope) h += '<div class="tip-scope">' + scope + '</div>';
+
+
+
+  return h;
+}
+
+function hideTip(){
+  TIP_ON.rid = '';
+  var el = document.getElementById('itTip');
+  if (el) el.className = 'it-tip';
+}
+
+/* 浮层挂在 body 下用 fixed：定位按视口算，右/下边界自动翻转，不跟随鼠标（避免挡住正在读的行） */
+function showTip(row, it, zone, isP1){
+  var el = document.getElementById('itTip');
+  if (!el) return;
+  var rid = row.getAttribute('data-rid');
+  if (TIP_ON.rid === rid && el.className.indexOf('show') >= 0) return;
+
+  el.className = 'it-tip zone-' + zone;
+  el.innerHTML = tipHtmlOf(it, zone, isP1);
+
+  var r = row.getBoundingClientRect();
+  var w = 308, gap = 10;
+  var vh = window.innerHeight || 800, vw = window.innerWidth || 1200;
+
+  var top = r.bottom + gap;
+  var est = el.offsetHeight || 190;
+  if (top + est > vh - 8) top = Math.max(8, r.top - gap - est);
+
+  var left = r.left;
+  if (left + w > vw - 12) left = Math.max(12, r.right - w);
+
+  el.style.left = left + 'px';
+  el.style.top = top + 'px';
+  el.className = el.className + ' show';
+  TIP_ON.rid = rid;
+}
+
+/* 从行 DOM 反查事项：优先业务主键 data-rid；P1 卡无稳定主键，用 data-tipkey + 行内文本兜底 */
+function itemOf(row){
+  var rid = row.getAttribute('data-rid');
+  var key = row.getAttribute('data-tipkey');
+  if (key){
+    var obj = row.querySelector('.it-l1');
+    var dxEl = row.querySelector('.it-l2');
+    return {
+      t: key,
+      tc: row.getAttribute('data-tc') || 'g-bad',
+      obj: obj ? obj.textContent : '',
+      dx: dxEl ? dxEl.textContent : ''
+    };
+  }
+  if (!rid) return null;
+  if (!ITEM_INDEX[rid]) indexItems();
+  return ITEM_INDEX[rid] || null;
+}
+
+(function(){
+  var board = document.querySelector('.board');
+  if (!board) return;
+
+  board.addEventListener('mouseover', function(e){
+    var row = e.target.closest ? e.target.closest('.it') : null;
+    if (!row) return;
+    var it = itemOf(row);
+    if (!it) return;
+    showTip(row, it, row.getAttribute('data-zone'), !!it.p1);
+  });
+
+  /* 行内换行/进出元素都会触发 mouseout，只有真正离开本行才收起 */
+  board.addEventListener('mouseout', function(e){
+    var row = e.target.closest ? e.target.closest('.it') : null;
+    if (!row) return;
+    var to = e.relatedTarget;
+    if (to && to.closest && to.closest('.it') === row) return;
+    hideTip();
+  });
+
+  /* 面板滚动时浮层已错位，直接收起（不做逐帧跟随） */
+  var bodies = document.querySelectorAll('.rb-body');
+  for (var i = 0; i < bodies.length; i++){
+    bodies[i].addEventListener('scroll', hideTip);
+  }
+  window.addEventListener('resize', hideTip);
+})();
+
+document.querySelector('.board').addEventListener('click', function(e){
+  /* ① 勾选框：跨卡跨页签多选，喂给顶部带入条 */
+  var pk = e.target.closest('[data-pick]');
+  if (pk){
+    var rid = pk.getAttribute('data-pick');
+    if (PICK[rid]) delete PICK[rid]; else PICK[rid] = true;
+    renderBoard();
+    renderPickBar();
+    return;
+  }
+
+  /* ② 手动标记「已处理」：只改提醒状态，不跳转、不写回平台 */
+  var mk = e.target.closest('[data-mark]');
+  if (mk){
+    var mz = mk.getAttribute('data-zone') || '';
+    DONE[mk.getAttribute('data-mark')] = Date.now();
+    READ_OPEN[mz] = true;          /* 刚点完，默认展开让用户看到结果 */
+    renderBoard(); renderPickBar(); return;
+  }
+
+  /* ③ 撤销：回退到待处理 */
+  var ud = e.target.closest('[data-undo]');
+  if (ud){ delete DONE[ud.getAttribute('data-undo')]; REBORN[ud.getAttribute('data-undo')] = null; renderBoard(); renderPickBar(); return; }
+
+  /* 已读区块展开/收起 */
+  var rh = e.target.closest('[data-readhd]');
+  if (rh){ var rz = rh.getAttribute('data-readhd'); READ_OPEN[rz] = !READ_OPEN[rz]; renderBoard(); return; }
+
+  /* ④ 「去处理 ›」：带上本行跨模块跳到「提效管理 > 广告管理」
+        不代填任何字段、不改筛选条件，只把人和目标行送到落点。 */
+  var act = e.target.closest('.it-act');
+  if (act){
+    var box = act.closest('.it');
+    if (!box || box.classList.contains('p1')) return;
+    if (box.classList.contains('done')) return;   /* 已处理须先撤销 */
+    var rid2 = box.getAttribute('data-rid');
+    var one = null;
+    for (var k in ITEM_INDEX){ if (k === rid2) one = ITEM_INDEX[k]; }
+    if (!one) indexItems();
+    for (var k2 in ITEM_INDEX){ if (k2 === rid2) one = ITEM_INDEX[k2]; }
+    if (!one) return;
+    /* 点「去处理」即视为已看过：先写已读，再跳转（原型内直接演示） */
+    DONE[rid2] = Date.now();
+    READ_OPEN[box.getAttribute('data-zone') || ''] = true;
+    openLand([one]);
+    renderBoard();
+    return;
+  }
+
+  /* ⑤ 点行空白处：等价于勾选，方便一次选多条 */
+  var it = e.target.closest('.it');
+  if (it && !it.classList.contains('p1') && !it.classList.contains('done')){
+    var rid3 = it.getAttribute('data-rid');
+    if (e.target.closest('[data-pick]')) return;
+    if (PICK[rid3]) delete PICK[rid3]; else PICK[rid3] = true;
+    renderBoard();
+    renderPickBar();
+  }
+});
+
+/* ---------- 带入条：去处理（带入）/ 清空 ---------- */
+var _pg = document.getElementById('pickGo'); if (_pg) _pg.addEventListener('click', function(){
+  openLand(pickedItems());
+});
+var _pc = document.getElementById('pickClear'); if (_pc) _pc.addEventListener('click', function(){
+  PICK = {};
+  renderBoard();
+  renderPickBar();
+});
+
+/* ---------- 「模拟次日刷新」：清空手动标记，逐条回到「待处理」 ---------- */
+var simRefresh = document.getElementById('simRefresh');
+if (simRefresh){
+  simRefresh.addEventListener('click', function(){
+    DONE = {};
+    PICK = {};
+    renderAll();
+  });
+}
+
+/* ---------- 落地页：页签切换（跨页定位） ---------- */
+document.getElementById('ltabs').addEventListener('click', function(e){
+  var sp = e.target.closest('.ltab');
+  if (!sp) return;
+  curTab = sp.getAttribute('data-k');
+  /* 切到本页签后，把该页签内带入项的第一条设为高亮目标 */
+  var ks = locKeysOfTab(curTab);
+  hitRid = ks.length ? ks[0] : null;
+  renderLandList();
+  doHighlight();
+});
+
+/* ---------- 落地页：定位条上的页签 chips（跨页定位的第二种入口） ---------- */
+document.getElementById('locChips').addEventListener('click', function(e){
+  var sp = e.target.closest('[data-loc-tab]');
+  if (!sp) return;
+  curTab = sp.getAttribute('data-loc-tab');
+  var ks = locKeysOfTab(curTab);
+  hitRid = ks.length ? ks[0] : null;
+  renderLandList();
+  doHighlight();
+});
+
+/* ---------- 落地页：清除定位（恢复原结果集、勾选清空、批量条隐藏） ---------- */
+document.getElementById('locClear').addEventListener('click', function(){
+  LOC.on = false;
+  LOC.rids = []; LOC.keys = {}; LOC.tabs = {}; LOC.objs = {}; LOC.srcs = {}; LOC.modes = {};
+  hitRid = null;
+  document.getElementById('locBar').classList.remove('show', 'warn');
+  renderLandList();
+});
+
+/* ---------- 落地页：清除筛选并定位（筛选冲突时的唯一出路） ---------- */
+document.getElementById('locFix').addEventListener('click', function(){
+  NARROW_ON = false;              /* 清掉演示用的筛选收窄 */
+  var ks = locKeysOfTab(curTab);
+  hitRid = ks.length ? ks[0] : null;
+  renderLandList();
+  doHighlight();
+});
+
+/* ---------- 落地页：标记为已处理（可一次标记多条）
+   注意：只改提醒状态，不写回亚马逊、不改变任何广告数据；仅当日有效。 ---------- */
+document.getElementById('locMark').addEventListener('click', function(){
+  var n = 0;
+  /* 从看板跳转时已自动标记「知道了」，此处只提供撤销入口 */
+  LOC.rids.slice().forEach(function(rid){
+    if (DONE[rid]){ delete DONE[rid]; REBORN[rid] = null; n++; }
+  });
+  renderBoard();
+  /* 标完即退出定位态：定位是一次性上下文，处理完不再留着误导 */
+  LOC.on = false;
+  LOC.rids = []; LOC.keys = {}; LOC.tabs = {}; LOC.objs = {}; LOC.srcs = {}; LOC.modes = {};
+  hitRid = null;
+  document.getElementById('locBar').classList.remove('show', 'warn');
+  renderLandList();
+  var board = document.querySelector('.board');
+  if (board) board.setAttribute('data-marked', n);
+});
+
+/* ---------- 返回仪表盘提醒 ---------- */
+document.getElementById('backBi').addEventListener('click', function(){
+  backToBi();
+});
+
+/* ---------- 筛选器「查询 / 重置」：定位自动失效（明说这不是 bug） ----------
+   定位是一次性跳转上下文，不是持久查询条件。用户一旦自己改筛选条件，
+   继续保留定位就会与筛选语义打架，故一律失效并恢复原结果集。 */
+function onFilterAct(){
+  if (!invalidateLocateByFilter()) return false;
+  hitRid = null;
+  return true;
+}
+document.getElementById('fQuery').addEventListener('click', function(){
+  onFilterAct();
+  renderLandList();
+});
+document.getElementById('fReset').addEventListener('click', function(){
+  NARROW_ON = false;
+  onFilterAct();
+  renderLandList();
+});
+
+/* ---------- 落地页全表勾选 ---------- */
+document.getElementById('lHead').addEventListener('change', function(e){
+  var all = this.querySelector('input');
+  if (!all) return;
+  var bs = document.querySelectorAll('#lBody .ckbox');
+  for (var i = 0; i < bs.length; i++){ bs[i].checked = all.checked; }
+  updateSelBar();
+});
+
+/* ---------- 落地页行勾选变化 → 批量条 ---------- */
+document.getElementById('lBody').addEventListener('change', function(){
+  updateSelBar();
+});
+
+/* ---------- 演示开关：模拟筛选冲突（US + 张三），用于验证定位失效兜底 ---------- */
+var narBtn = document.getElementById('simNarrow');
+if (narBtn){
+  narBtn.addEventListener('click', function(){
+    NARROW_ON = !NARROW_ON;
+    this.textContent = NARROW_ON ? '恢复筛选条件' : '模拟筛选冲突（目标不在结果集）';
+    renderLandList();
+  });
+}
+
+renderAll();
+
+
+</script>
+
+  <div class="it-tip" id="itTip"></div>
+
+
+<script>
+/* V15 演示数据补充：关键词维度补足条数，用于验证分页（每页 5 条） */
+(function(){
+  if (!window.DATA || !DATA.keyword) return;
+  var T = [
+    {t:'零单出血',tc:'g-bad',obj:'bedside table with drawer',amt:41,days:5,dx:'近14天 广告花费 ≥ $30 且 广告订单量 = 0',why:'近14天 广告花费 $412 且 广告订单量 0',adv:'连续 5 天零单，建议否定该词或降竞价 30%。',tags:[{n:'空耗',s:'ai',a:'连续 5 天零单，建议否定该词或降竞价 30%。'}],rid:'k101'},
+    {t:'零单出血',tc:'g-bad',obj:'farmhouse coffee table',amt:38,days:4,dx:'近14天 广告花费 ≥ $30 且 广告订单量 = 0',why:'近14天 广告花费 $388 且 广告订单量 0',adv:'单周花费偏高且零单，建议降竞价后观察 7 天。',tags:[{n:'空耗',s:'team',a:'单周花费偏高且零单，建议降竞价后观察 7 天。'}],rid:'k102'},
+    {t:'零单出血',tc:'g-bad',obj:'bed frame queen size',amt:36,days:3,dx:'近14天 广告花费 ≥ $30 且 广告订单量 = 0',why:'近14天 广告花费 $356 且 广告订单量 0',adv:'建议核对词与商品相关性，不相关则否定。',tags:[{n:'空耗',s:'ai',a:'建议核对词与商品相关性，不相关则否定。'}],rid:'k103'},
+    {t:'零单出血',tc:'g-bad',obj:'wooden stool small',amt:33,days:2,dx:'近14天 广告花费 ≥ $30 且 广告订单量 = 0',why:'近14天 广告花费 $332 且 广告订单量 0',adv:'花费门槛已过，建议降竞价 20%。',tags:[{n:'空耗',s:'ai',a:'花费门槛已过，建议降竞价 20%。'}],rid:'k104'},
+    {t:'零单出血',tc:'g-bad',obj:'modern console table',amt:31,days:1,dx:'近14天 广告花费 ≥ $30 且 广告订单量 = 0',why:'近14天 广告花费 $309 且 广告订单量 0',adv:'新命中，建议先观察 1 天再动作。',tags:[{n:'空耗',s:'ai',a:'新命中，建议先观察 1 天再动作。'}],rid:'k105'}
+  ];
+  var W = [
+    {t:'需求萎缩',tc:'g-warn',obj:'metal bed frame king',amt:22,days:6,dx:'近30天 广告花费 ≥ $30',why:'近30天 广告花费 $268，搜索量 -26%',adv:'需求下行，建议收缩该词预算。',tags:[{n:'热度下降',s:'ai',a:'需求下行，建议收缩该词预算。'}],rid:'k201'},
+    {t:'高效可放量',tc:'g-ok',obj:'oak bedside table',amt:19,days:3,dx:'近30天 ACOS ≤ 20% 且 广告订单量 ≥ 1',why:'ACOS 11.8%，订单 6',adv:'效率高，建议提价 5%。',tags:[{n:'可提价',s:'team',a:'效率高，建议提价 5%。'}],rid:'k202'},
+    {t:'需求上升机会',tc:'g-ok',obj:'white dresser for bedroom',amt:17,days:2,dx:'近30天 搜索量趋势 ≥ 20% 且 ACOS ≤ 20%',why:'搜索量 +28%，ACOS 15.6%',adv:'需求上涨，建议扩到词组匹配。',tags:[{n:'可提价',s:'ai',a:'需求上涨，建议扩到词组匹配。'}],rid:'k203'}
+  ];
+  var R = [
+    {t:'高 ACOS 亏损',tc:'g-bad',obj:'bed frame with headboard',amt:0,days:7,dx:'近14天 ACOS ≥ 55% 且 广告订单量 ≥ 3',why:'ACOS 74.2%，订单 4',adv:'持续亏损，建议先降竞价 20%。',tags:[{n:'亏损词',s:'ai',a:'持续亏损，建议先降竞价 20%。'}],rid:'k301'},
+    {t:'高 ACOS 亏损',tc:'g-bad',obj:'nightstand set of 2',amt:0,days:5,dx:'近14天 ACOS ≥ 55% 且 广告订单量 ≥ 3',why:'ACOS 66.8%，订单 3',adv:'建议核对转化率与出价匹配度。',tags:[{n:'亏损词',s:'team',a:'建议核对转化率与出价匹配度。'}],rid:'k302'},
+    {t:'高 ACOS 亏损',tc:'g-bad',obj:'tall bookshelf wood',amt:0,days:4,dx:'近14天 ACOS ≥ 55% 且 广告订单量 ≥ 3',why:'ACOS 58.3%，订单 3',adv:'接近阈值，建议观察 2 天。',tags:[{n:'亏损词',s:'ai',a:'接近阈值，建议观察 2 天。'}],rid:'k303'}
+  ];
+  DATA.keyword.todo  = (DATA.keyword.todo  || []).concat(T);
+  DATA.keyword.week  = (DATA.keyword.week  || []).concat(W);
+  DATA.keyword.risk  = (DATA.keyword.risk  || []).concat(R);
+  if (typeof renderBoard === 'function') renderBoard();
+})();
+
+bulkBindOnce();
+</script>
+
+</body>
+</html>
