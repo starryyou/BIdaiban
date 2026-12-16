@@ -683,6 +683,50 @@
 
   /* 底部不再有 sticky 条，去掉预留空白 */
   #dashPane{padding-bottom:0 !important;}
+
+  /* ===== V19：分页条（固定 5 条/页）：页数说明 + 上一页 / 页码 / 下一页 + 跳页 ===== */
+  .rb-pager{flex-wrap:nowrap !important;gap:10px !important;padding:8px 12px !important;}
+  .rb-pager .pgsum{font-size:11px;color:#909399;white-space:nowrap;}
+  .rb-pager .pgs{gap:3px !important;}
+  .rb-pager .pgs a.prev,.rb-pager .pgs a.next{min-width:0 !important;padding:0 7px !important;font-size:11px !important;
+      color:#606266;white-space:nowrap;}
+  .rb-pager .pgs a.prev:hover,.rb-pager .pgs a.next:hover{border-color:#409eff;color:#409eff;}
+  .rb-pager .pgs a.dis{color:#c0c4cc !important;border-color:#eff1f5 !important;cursor:not-allowed;}
+  .rb-pager .pgs a.dis:hover{border-color:#eff1f5 !important;color:#c0c4cc !important;}
+  .rb-pager .pgjump{display:flex;align-items:center;gap:4px;font-size:11px;color:#909399;white-space:nowrap;}
+  .rb-pager .pgi{width:32px;height:22px;line-height:22px;text-align:center;border:1px solid #e4e7ed;border-radius:4px;
+      font-family:inherit;font-size:11.5px;color:#606266;padding:0;outline:none;background:#fff;box-sizing:border-box;}
+  .rb-pager .pgi:focus{border-color:#409eff;}
+  .rb-pager .pgok{color:#409eff;font-size:11px;cursor:pointer;white-space:nowrap;}
+  .rb-pager .pgok:hover{text-decoration:underline;}
+
+  /* 窄屏：省掉「第 x / y 页」，避免分页条换行撑高卡片 */
+  @media (max-width:1440px){
+    .rb-pager .pgsum{display:none;}
+    .rb-pager{gap:6px !important;}
+    .rb-pager .pgs a.prev,.rb-pager .pgs a.next{padding:0 5px !important;}
+  }
+
+  /* ===== V20：部分勾选 / 跨页已选的可见反馈 ===== */
+  .rb-table tr.it.sel td{background:#e2f1ff !important;}
+  .rb-table tr.it.sel td.ck{box-shadow:inset 3px 0 0 #409eff;}
+  .rb-head .zsel{display:inline-flex;align-items:center;gap:1px;flex:0 0 auto;
+      font-size:11px;color:#2b7fe0;background:#ecf5ff;border:1px solid #b3d8ff;border-radius:10px;
+      padding:0 7px;line-height:1.75;white-space:nowrap;}
+  .rb-head .zsel b{font-weight:600;font-size:11px;}
+  .rb-head .zsel i{font-style:normal;color:#7aace8;font-size:10.5px;}
+  .rb-note .selinfo{display:inline-flex;align-items:center;flex:0 0 auto;white-space:nowrap;
+      font-size:12px;color:#303133;}
+  .rb-note .selinfo b{color:#409eff;font-weight:600;font-size:14px;margin:0 2px;}
+  .rb-note .selclr{color:#409eff;font-size:11.5px;cursor:pointer;margin-left:8px;}
+  .rb-note .selclr:hover{text-decoration:underline;}
+
+  /* 窄屏：头部已选只留数字，避免挤掉「全部已读」 */
+  @media (max-width:1440px){
+    .rb-head .zsel i{display:none;}
+    .rb-head .zsel{padding:0 5px;}
+    .rb-note .selinfo{font-size:11.5px;}
+  }
 </style>
 </head>
 <body>
@@ -726,6 +770,7 @@
   <div class="dash" id="dashPane">
   <div class="rb-note">
     <span class="tx">数据每日 <b>07:00</b> 更新 · 选定单一维度后，可跨三区勾选事项一键跳转批量处理</span>
+    <span class="selinfo" id="selInfo" style="display:none">已选 <b id="bulkN">0</b> 条<a class="selclr" id="bulkClear">清空</a></span>
     <button class="btn primary" id="bulkGo" disabled>批量处理</button>
   </div>
     <div class="board">
@@ -1268,7 +1313,7 @@ function nDoneOf(list){ var n = 0; list.forEach(function (x) { if (DONE[x.rid]) 
 
 /* ================= V15：表格 + 跨区勾选 + 分页 + 批量处理 ================= */
 var PG  = {todo:1, week:1, risk:1};
-var PSZ = {todo:5, week:5, risk:5};      /* 每区独立每页条数：5 / 10 / 20 */
+var PS  = 5;                             /* 每页固定 5 条：三区列表长度一致 */
 var RD  = {todo:'unread', week:'unread', risk:'unread'};  /* 每区独立视图：未读 / 已读 */
 var SEL = {};
 
@@ -1295,18 +1340,28 @@ function syncBulkUI(){
     go.textContent = n > 0 ? ('批量处理 ' + n + ' 条') : '批量处理';
     go.title = (n === 0) ? '请先勾选事项' : (on ? '' : '请先选定单一维度');
   }
+  /* 全局已选：跨区、跨页累计，显示在提示条右侧 */
+  var si = document.getElementById('selInfo');
+  if (si) si.style.display = n > 0 ? '' : 'none';
   var bn = document.getElementById('bulkN');
   if (bn) bn.textContent = n;
-  var bz = document.getElementById('bulkZ');
-  if (bz){
-    var m = selByZone(), parts = [];
-    if (m.todo) parts.push('今日待办 ' + m.todo);
-    if (m.week) parts.push('本周优化 ' + m.week);
-    if (m.risk) parts.push('风险预警 ' + m.risk);
-    bz.textContent = parts.length ? '（' + parts.join(' · ') + '）' : '';
-  }
-}
 
+  /* 每区：本区已选数；若有不在此页的，追加「其它页 M」，让跨页累计可见 */
+  ZONES.forEach(function(zz){
+    var el = document.querySelector('.rb.' + zz + ' .zsel');
+    if (!el) return;
+    var c = 0;
+    for (var k in SEL) if (SEL[k] === zz) c++;
+    if (c === 0){ el.style.display = 'none'; return; }
+    var pg = document.querySelectorAll('.rb.' + zz + ' .rck:checked').length;
+    var other = c - pg;
+    el.style.display = '';
+    var b = el.querySelector('b');
+    if (b) b.textContent = c;
+    var it = el.querySelector('i');
+    if (it) it.textContent = other > 0 ? ('（其它页 ' + other + '）') : '';
+  });
+}
 function dimName(k){
   for (var i = 0; i < DIMS.length; i++) if (DIMS[i].k === k) return DIMS[i].n;
   return k || '';
@@ -1330,6 +1385,19 @@ function markAllRead(z){
 }
 
 /* 表头全选框：本页全选 → 勾上；本页部分勾选 → 半选态 */
+/* 跳页：只接受数字，越界收敛到 1..总页数；非法输入不跳转 */
+function gotoPage(z, raw, max){
+  var digits = String(raw == null ? '' : raw).replace(/[^0-9]/g, '');
+  if (digits === '') return;
+  var n = parseInt(digits, 10);
+  if (isNaN(n)) return;
+  if (n < 1) n = 1;
+  if (max && n > max) n = max;
+  if (n === PG[z]) return;
+  PG[z] = n;
+  renderBoard();
+}
+
 function syncCkAll(){
   var alls = document.querySelectorAll('.ckall');
   for (var ai = 0; ai < alls.length; ai++){
@@ -1385,7 +1453,7 @@ function renderBoard(){
       list.sort(function(a, b){ return (DONE[b.rid] || 0) - (DONE[a.rid] || 0); });
     }
 
-    var ps = PSZ[z] || 5;
+    var ps = PS;
     var total = list.length;
     var pages = Math.max(1, Math.ceil(total / ps));
     if (PG[z] > pages) PG[z] = pages;
@@ -1472,11 +1540,12 @@ function renderBoard(){
     var selPage = pageList.filter(function(it){ return SEL[it.rid]; }).length;
     var allSel  = pageList.length > 0 && selPage === pageList.length;
     var hdCk = canBulk
-      ? '<input type="checkbox" class="ckall" data-cz="' + z + '"' + (allSel ? ' checked' : '') + '>'
+      ? '<input type="checkbox" class="ckall" data-cz="' + z + '" title="全选本页（不跨页，翻页后需重新勾选本页）"' + (allSel ? ' checked' : '') + '>'
       : '<input type="checkbox" disabled>';
 
     var head = '<div class="rb-head">' +
                  '<span class="tt">' + NAME[z] + '</span>' +
+                 '<span class="zsel" data-zsel="' + z + '" style="display:none">已选 <b>0</b><i></i></span>' +
                  '<span class="cnt-all">共 <b>' + nAll + '</b></span>' +
                  '<span class="rtab' + (showRead ? '' : ' on') + '" data-rtab="' + z + '" data-rd="unread">' +
                    '未读 <b>' + nUnread + '</b></span>' +
@@ -1486,23 +1555,23 @@ function renderBoard(){
                '</div>';
 
     var pagerHtml = '<div class="rb-pager">' +
-                      '<span class="psw">每页 <select class="psz" data-psz="' + z + '">' +
-                        [5, 10, 20].map(function(v){
-                          return '<option value="' + v + '"' + (v === ps ? ' selected' : '') + '>' + v + '</option>';
-                        }).join('') +
-                      '</select> 条</span>';
-    if (pages > 1){
-      pagerHtml += '<span class="pgs">';
-      pagerHtml += '<a class="pgb' + (PG[z] === 1 ? ' dis' : '') + '" data-pg="' + z + '" data-p="' + (PG[z] - 1) + '">‹</a>';
-      for (var pi = 1; pi <= pages; pi++){
-        pagerHtml += (pi === PG[z])
-          ? '<b>' + pi + '</b>'
-          : '<a class="pgb" data-pg="' + z + '" data-p="' + pi + '">' + pi + '</a>';
-      }
-      pagerHtml += '<a class="pgb' + (PG[z] === pages ? ' dis' : '') + '" data-pg="' + z + '" data-p="' + (PG[z] + 1) + '">›</a>';
-      pagerHtml += '</span>';
+                      '<span class="pgsum">第 ' + PG[z] + ' / ' + pages + ' 页</span>' +
+                      '<span class="pgs">' +
+                        '<a class="pgb prev' + (PG[z] === 1 ? ' dis' : '') + '" data-pg="' + z + '" data-p="' + (PG[z] - 1) + '"' +
+                          (PG[z] === 1 ? ' title="已是第一页"' : ' title="上一页"') + '>‹ 上一页</a>';
+    for (var pi = 1; pi <= pages; pi++){
+      pagerHtml += (pi === PG[z])
+        ? '<b>' + pi + '</b>'
+        : '<a class="pgb" data-pg="' + z + '" data-p="' + pi + '">' + pi + '</a>';
     }
-    pagerHtml += '</div>';
+    pagerHtml += '<a class="pgb next' + (PG[z] === pages ? ' dis' : '') + '" data-pg="' + z + '" data-p="' + (PG[z] + 1) + '"' +
+                 (PG[z] === pages ? ' title="已是最后一页"' : ' title="下一页"') + '>下一页 ›</a>' +
+                 '</span>' +
+                 '<span class="pgjump">跳至 ' +
+                   '<input type="text" class="pgi" data-pgjump="' + z + '" data-max="' + pages + '" value="' + PG[z] + '" maxlength="3" title="输入页码后按回车，或点跳转">' +
+                   ' 页 <a class="pgok" data-pgok="' + z + '">跳转</a>' +
+                 '</span>' +
+               '</div>';
 
     html += '<div class="rb ' + z + '">' + head +
               '<table class="rb-table">' +
@@ -1534,14 +1603,6 @@ function bulkBindOnce(){
 
   document.addEventListener('change', function(e){
     var t = e.target;
-    /* 每区独立每页条数 */
-    if (t.classList && t.classList.contains('psz')){
-      var _pz = t.getAttribute('data-psz');
-      PSZ[_pz] = parseInt(t.value, 10) || 5;
-      PG[_pz] = 1;
-      renderBoard();
-      return;
-    }
     if (t.classList && t.classList.contains('rck')){
       var rid = t.getAttribute('data-ck');
       if (t.checked) SEL[rid] = t.getAttribute('data-czone');
@@ -1582,6 +1643,13 @@ function bulkBindOnce(){
       renderBoard();
       return;
     }
+    var ok = e.target.closest ? e.target.closest('.pgok') : null;
+    if (ok){
+      var _oz = ok.getAttribute('data-pgok');
+      var _oi = ok.parentNode ? ok.parentNode.querySelector('.pgi') : null;
+      if (_oi) gotoPage(_oz, _oi.value, parseInt(_oi.getAttribute('data-max'), 10));
+      return;
+    }
     var a = e.target.closest ? e.target.closest('.pgb') : null;
     if (a){
       if (a.classList.contains('dis')) return;
@@ -1609,6 +1677,15 @@ function bulkBindOnce(){
         showScreen(2);
       }
     }
+  });
+
+  /* 跳页输入框：回车触发，与「跳转」按钮同一逻辑 */
+  document.addEventListener('keydown', function(e){
+    if (e.key !== 'Enter' && e.keyCode !== 13) return;
+    var t = e.target;
+    if (!t || !t.classList || !t.classList.contains('pgi')) return;
+    e.preventDefault();
+    gotoPage(t.getAttribute('data-pgjump'), t.value, parseInt(t.getAttribute('data-max'), 10));
   });
 }
 
@@ -2444,16 +2521,6 @@ function itemOf(row){
 })();
 
 document.querySelector('.board').addEventListener('click', function(e){
-  /* ① 勾选框：跨卡跨页签多选，喂给顶部带入条 */
-  var pk = e.target.closest('[data-pick]');
-  if (pk){
-    var rid = pk.getAttribute('data-pick');
-    if (PICK[rid]) delete PICK[rid]; else PICK[rid] = true;
-    renderBoard();
-    renderPickBar();
-    return;
-  }
-
   /* ② 手动标记「已处理」：只改提醒状态，不跳转、不写回平台 */
   var mk = e.target.closest('[data-mark]');
   if (mk){
@@ -2492,15 +2559,6 @@ document.querySelector('.board').addEventListener('click', function(e){
     return;
   }
 
-  /* ⑤ 点行空白处：等价于勾选，方便一次选多条 */
-  var it = e.target.closest('.it');
-  if (it && !it.classList.contains('p1') && !it.classList.contains('done')){
-    var rid3 = it.getAttribute('data-rid');
-    if (e.target.closest('[data-pick]')) return;
-    if (PICK[rid3]) delete PICK[rid3]; else PICK[rid3] = true;
-    renderBoard();
-    renderPickBar();
-  }
 });
 
 /* ---------- 带入条：去处理（带入）/ 清空 ---------- */
